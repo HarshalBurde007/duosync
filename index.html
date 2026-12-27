@@ -74,27 +74,27 @@
   }
   .ctrl-btn {
     pointer-events: auto;
-    width: 54px; height: 54px; border-radius: 16px;
-    border: 1.5px solid rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.16);
-    color: #ffffff; font-size: 20px; font-weight: 800;
+    width: 78px; height: 78px; border-radius: 22px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff; font-size: 28px; font-weight: 800;
     display: flex; align-items: center; justify-content: center;
-    opacity: 0.48; transition: opacity 0.1s, transform 0.1s;
-    backdrop-filter: blur(4px);
+    opacity: 0.72; transition: opacity 0.1s, transform 0.1s;
+    backdrop-filter: blur(6px);
     touch-action: none;
   }
   .ctrl-btn.jump {
-    width: 64px; height: 64px; border-radius: 18px;
-    background: rgba(56, 189, 248, 0.22);
-    border-color: rgba(125, 211, 252, 0.55);
-    font-size: 22px;
+    width: 88px; height: 88px; border-radius: 26px;
+    background: rgba(56, 189, 248, 0.28);
+    border-color: rgba(125, 211, 252, 0.7);
+    font-size: 32px;
   }
   .ctrl-btn.swap {
-    width: 48px; height: 48px; font-size: 16px;
-    background: rgba(251, 191, 36, 0.18);
-    border-color: rgba(253, 224, 71, 0.5);
+    width: 68px; height: 68px; border-radius: 20px; font-size: 24px;
+    background: rgba(251, 191, 36, 0.22);
+    border-color: rgba(253, 224, 71, 0.65);
   }
-  .ctrl-btn.active, .ctrl-btn:active { opacity: 0.92; transform: scale(0.93); }
+  .ctrl-btn.active, .ctrl-btn:active { opacity: 0.98; transform: scale(0.93); }
 
   /* Overlay Screens */
   .overlay {
@@ -247,7 +247,8 @@
 <div id="lobbyScreen" class="overlay hidden">
   <div class="card">
     <div class="logo" style="font-size:24px;" id="lobbyTitle">Online Room</div>
-    <div class="subtitle" id="lobbySub">Connect directly phone-to-phone</div>
+    <div class="subtitle" id="lobbySub">Works over any 5G, 4G, or Wi-Fi</div>
+    <input type="hidden" id="fbUrlInput" value="https://duosync-be219-default-rtdb.asia-southeast1.firebasedatabase.app" />
 
     <div id="hostPanel" class="hidden">
       <div class="room-code-box" id="roomCodeDisplay">----</div>
@@ -641,69 +642,65 @@
   const input2 = { left: false, right: false, jump: false, jumpJust: false };
   const remoteInput = { left: false, right: false, jump: false, jumpJust: false };
 
-  // ==================== PEERJS MULTIPLAYER (LAZY LOADED) ====================
-  let peer = null;
-  let conn = null;
+  // ==================== FIREBASE REALTIME DATABASE MULTIPLAYER ====================
+  // Optional: Paste your Firebase Realtime Database URL below so you never have to type it in the app:
+  let FIREBASE_DB_URL = 'https://duosync-be219-default-rtdb.asia-southeast1.firebasedatabase.app';
   let peerReady = false;
   let lastSnapshotTime = 0;
+  let lastInputTime = 0;
   let lastPingTime = 0;
   let roomCode = '';
+  let pollTimer = null;
+  let isPolling = false;
 
-  function loadPeerJS(cb) {
-    if (window.Peer) return cb(true);
-    const s = document.createElement('script');
-    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-    s.onload = () => cb(true);
-    s.onerror = () => cb(false);
-    document.head.appendChild(s);
+  function getDbUrl() {
+    const inp = document.getElementById('fbUrlInput');
+    let u = (inp && inp.value.trim()) || FIREBASE_DB_URL;
+    if (!u) return '';
+    u = u.replace(/\/+$/, '');
+    if (!u.startsWith('http')) u = 'https://' + u;
+    FIREBASE_DB_URL = u;
+    try { localStorage.setItem('duosync_fb_url', u); } catch (e) {}
+    return u;
+  }
+
+  function fbPath(path) {
+    return getDbUrl() + '/duosync_rooms/' + roomCode + '/' + path + '.json';
+  }
+
+  async function fbPut(path, data) {
+    const url = getDbUrl();
+    if (!url || !roomCode) return false;
+    try {
+      const res = await fetch(fbPath(path), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function fbGet(path) {
+    const url = getDbUrl();
+    if (!url || !roomCode) return null;
+    try {
+      const res = await fetch(fbPath(path), { cache: 'no-store' });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      return null;
+    }
   }
 
   function closePeer() {
-    if (conn) { try { conn.close(); } catch (e) {} conn = null; }
-    if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     peerReady = false;
+    isPolling = false;
     document.getElementById('pingBadge').classList.add('hidden');
   }
-
-  const PEER_CONFIG = {
-    debug: 1,
-    config: {
-      iceCandidatePoolSize: 4,
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:global.stun.twilio.com:3478' },
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        {
-          urls: 'turn:global.relay.metered.ca:80',
-          username: 'e8dd65b92f6dde431f6d0d6e',
-          credential: '36tL13F2z3qG4N0L'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-          username: 'e8dd65b92f6dde431f6d0d6e',
-          credential: '36tL13F2z3qG4N0L'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443',
-          username: 'e8dd65b92f6dde431f6d0d6e',
-          credential: '36tL13F2z3qG4N0L'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443?transport=tcp',
-          username: 'e8dd65b92f6dde431f6d0d6e',
-          credential: '36tL13F2z3qG4N0L'
-        },
-        {
-          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-          username: 'e8dd65b92f6dde431f6d0d6e',
-          credential: '36tL13F2z3qG4N0L'
-        }
-      ]
-    }
-  };
-  let connectTimeout = null;
 
   function openLobby(mode) {
     gameMode = mode;
@@ -713,111 +710,125 @@
     document.getElementById('hostPanel').classList.toggle('hidden', mode !== 'host');
     document.getElementById('joinPanel').classList.toggle('hidden', mode !== 'join');
     document.getElementById('lobbyTitle').textContent = mode === 'host' ? 'Host Online Room' : 'Join Online Room';
-    document.getElementById('lobbyStatus').textContent = 'Loading networking...';
+
+    const urlInput = document.getElementById('fbUrlInput');
+    if (FIREBASE_DB_URL) urlInput.value = FIREBASE_DB_URL;
 
     closePeer();
-    clearTimeout(connectTimeout);
-    loadPeerJS((ok) => {
-      if (!ok) {
-        document.getElementById('lobbyStatus').textContent = 'Offline or blocked. You can still play Solo or Local Duo!';
+
+    if (mode === 'host') {
+      roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      document.getElementById('roomCodeDisplay').textContent = roomCode;
+      if (!getDbUrl()) {
+        document.getElementById('lobbyStatus').textContent = 'Paste your Firebase Realtime Database URL above first, then tap Back → Online Host.';
         return;
       }
-      if (mode === 'host') {
-        roomCode = String(Math.floor(1000 + Math.random() * 9000));
-        document.getElementById('roomCodeDisplay').textContent = roomCode;
-        document.getElementById('lobbyStatus').textContent = 'Creating room ' + roomCode + '...';
-        peer = new window.Peer('duosync-host-' + roomCode, PEER_CONFIG);
-        peer.on('open', () => {
-          document.getElementById('lobbyStatus').textContent = 'Waiting for partner to join with code ' + roomCode + '...';
-        });
-        peer.on('connection', (c) => {
-          conn = c;
-          document.getElementById('lobbyStatus').textContent = 'Partner found! Handshaking...';
-          setupConnHandlers(true);
-        });
-        peer.on('error', (err) => {
-          document.getElementById('lobbyStatus').textContent = 'Host error: ' + (err.type || 'network') + '. Tap Back and retry.';
-        });
-      } else {
-        document.getElementById('lobbyStatus').textContent = 'Enter the 4-digit room code from Host.';
-      }
-    });
+      createFirebaseRoom();
+    } else {
+      document.getElementById('lobbyStatus').textContent = getDbUrl()
+        ? 'Enter the 4-digit room code from Host and tap Join Room.'
+        : 'Paste your Firebase Realtime Database URL above, enter the 4-digit code, and tap Join Room.';
+    }
   }
 
-  function connectToHost() {
+  async function createFirebaseRoom() {
+    document.getElementById('lobbyStatus').textContent = 'Creating room ' + roomCode + '...';
+    const ok = await fbPut('meta', { created: Date.now(), started: false, lvl: currentLevelIdx, joined: false });
+    if (!ok) {
+      document.getElementById('lobbyStatus').textContent = 'Could not reach Firebase. Check the URL & make sure Test Mode is enabled.';
+      return;
+    }
+    document.getElementById('lobbyStatus').textContent = 'Waiting for partner to join with code ' + roomCode + '...';
+    startHostPolling();
+  }
+
+  function startHostPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      if (isPolling) return;
+      isPolling = true;
+      try {
+        if (!peerReady) {
+          const meta = await fbGet('meta');
+          if (meta && meta.joined) {
+            peerReady = true;
+            document.getElementById('pingBadge').classList.remove('hidden');
+            document.getElementById('lobbyStatus').textContent = 'Partner connected! Ready to start.';
+            document.getElementById('btnStartOnline').classList.remove('hidden');
+          }
+        } else if (running) {
+          const t0 = performance.now();
+          const data = await fbGet('input');
+          const rtt = Math.max(1, Math.round(performance.now() - t0));
+          document.getElementById('pingBadge').textContent = rtt + ' ms';
+          if (data) {
+            remoteInput.left = !!data.l;
+            remoteInput.right = !!data.r;
+            if (data.jj) remoteInput.jumpJust = true;
+            remoteInput.jump = !!data.j;
+          }
+        }
+      } finally {
+        isPolling = false;
+      }
+    }, 90);
+  }
+
+  async function connectToHost() {
     const code = document.getElementById('joinCodeInput').value.trim();
     if (code.length !== 4) {
       document.getElementById('lobbyStatus').textContent = 'Please enter a valid 4-digit code.';
       return;
     }
-    if (!window.Peer) {
-      document.getElementById('lobbyStatus').textContent = 'Networking not loaded yet.';
+    if (!getDbUrl()) {
+      document.getElementById('lobbyStatus').textContent = 'Paste your Firebase Realtime Database URL above first.';
       return;
     }
-    clearTimeout(connectTimeout);
-    document.getElementById('lobbyStatus').textContent = 'Connecting to room ' + code + '...';
-    if (peer) try { peer.destroy(); } catch (e) {}
-    peer = new window.Peer(PEER_CONFIG);
-    peer.on('open', () => {
-      document.getElementById('lobbyStatus').textContent = 'Reaching Host ' + code + '...';
-      conn = peer.connect('duosync-host-' + code, { reliable: true, serialization: 'json' });
-      setupConnHandlers(false);
-      connectTimeout = setTimeout(() => {
-        if (!peerReady) {
-          document.getElementById('lobbyStatus').textContent = 'Network blocked handshake for room ' + code + '. Try switching Host or Joiner to the same Wi-Fi/hotspot & retry.';
-        }
-      }, 18000);
-    });
-    peer.on('error', (err) => {
-      clearTimeout(connectTimeout);
-      document.getElementById('lobbyStatus').textContent = 'Error (' + (err.type || 'unknown') + '). Check room code & retry.';
-    });
+    roomCode = code;
+    document.getElementById('lobbyStatus').textContent = 'Joining room ' + code + '...';
+    const meta = await fbGet('meta');
+    if (!meta) {
+      document.getElementById('lobbyStatus').textContent = 'Room ' + code + ' not found. Check the code & Firebase URL.';
+      return;
+    }
+    await fbPut('meta/joined', true);
+    peerReady = true;
+    document.getElementById('pingBadge').classList.remove('hidden');
+    document.getElementById('lobbyStatus').textContent = 'Connected! Waiting for Host to start...';
+    startGuestPolling();
   }
 
-  function setupConnHandlers(isHost) {
-    conn.on('open', () => {
-      clearTimeout(connectTimeout);
-      peerReady = true;
-      document.getElementById('pingBadge').classList.remove('hidden');
-      document.getElementById('lobbyStatus').textContent = isHost ? 'Partner connected! Ready to start.' : 'Connected! Waiting for Host to start...';
-      if (isHost) document.getElementById('btnStartOnline').classList.remove('hidden');
-    });
-    conn.on('data', (data) => {
-      if (!data || !data.t) return;
-      if (data.t === 'ping') {
-        conn.send({ t: 'pong', ts: data.ts });
-      } else if (data.t === 'pong') {
-        const rtt = Math.max(1, Math.round(performance.now() - data.ts));
-        document.getElementById('pingBadge').textContent = rtt + ' ms';
-      } else if (data.t === 'start') {
-        currentLevelIdx = data.lvl || 0;
-        startLevel(currentLevelIdx, true);
-      } else if (data.t === 'input' && isHost) {
-        remoteInput.left = !!data.l;
-        remoteInput.right = !!data.r;
-        if (data.jj) remoteInput.jumpJust = true;
-        remoteInput.jump = !!data.j;
-      } else if (data.t === 'state' && !isHost) {
-        applySnapshot(data);
+  function startGuestPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      if (isPolling) return;
+      isPolling = true;
+      try {
+        if (!running) {
+          const meta = await fbGet('meta');
+          if (meta && meta.started) {
+            currentLevelIdx = meta.lvl || 0;
+            startLevel(currentLevelIdx, true);
+          }
+        } else {
+          const t0 = performance.now();
+          const s = await fbGet('state');
+          const rtt = Math.max(1, Math.round(performance.now() - t0));
+          document.getElementById('pingBadge').textContent = rtt + ' ms';
+          if (s) applySnapshot(s);
+        }
+      } finally {
+        isPolling = false;
       }
-    });
-    conn.on('error', (err) => {
-      document.getElementById('lobbyStatus').textContent = 'Connection error: ' + (err && err.type ? err.type : 'blocked');
-    });
-    conn.on('close', () => {
-      peerReady = false;
-      showToast('Partner disconnected');
-      document.getElementById('pingBadge').classList.add('hidden');
-    });
+    }, 90);
   }
 
   function sendSnapshot() {
-    if (!peerReady || !conn || gameMode !== 'host') return;
+    if (!peerReady || gameMode !== 'host') return;
     const now = performance.now();
-    if (now - lastSnapshotTime < 33) return;
+    if (now - lastSnapshotTime < 85) return;
     lastSnapshotTime = now;
-    conn.send({
-      t: 'state',
+    fbPut('state', {
       b: [Math.round(boy.x), Math.round(boy.y), boy.facing, boy.grav],
       g: [Math.round(girl.x), Math.round(girl.y), girl.facing, girl.grav],
       p: level.plates.map(p => p.pressed ? 1 : 0),
@@ -826,20 +837,31 @@
       m: level.moving.map(m => [Math.round(m.x), Math.round(m.y)]),
       lit: checkpointLit ? 1 : 0
     });
-    if (now - lastPingTime > 1500) {
-      lastPingTime = now;
-      conn.send({ t: 'ping', ts: now });
-    }
+  }
+
+  function sendGuestInput() {
+    if (!peerReady || gameMode !== 'join') return;
+    const now = performance.now();
+    if (!input.jumpJust && now - lastInputTime < 75) return;
+    lastInputTime = now;
+    const jj = input.jumpJust ? 1 : 0;
+    input.jumpJust = false;
+    fbPut('input', {
+      l: input.left ? 1 : 0,
+      r: input.right ? 1 : 0,
+      j: input.jump ? 1 : 0,
+      jj
+    });
   }
 
   function applySnapshot(s) {
-    if (!level) return;
+    if (!level || !s || !s.b || !s.g) return;
     boy.x = s.b[0]; boy.y = s.b[1]; boy.facing = s.b[2]; boy.grav = s.b[3];
     girl.x = s.g[0]; girl.y = s.g[1]; girl.facing = s.g[2]; girl.grav = s.g[3];
-    s.p.forEach((v, i) => { if (level.plates[i]) level.plates[i].pressed = !!v; });
-    s.gt.forEach((v, i) => { if (level.gates[i]) level.gates[i].open = !!v; });
-    s.c.forEach((v, i) => { if (level.crates[i]) { level.crates[i].x = v[0]; level.crates[i].y = v[1]; } });
-    s.m.forEach((v, i) => { if (level.moving[i]) { level.moving[i].x = v[0]; level.moving[i].y = v[1]; } });
+    if (s.p) s.p.forEach((v, i) => { if (level.plates[i]) level.plates[i].pressed = !!v; });
+    if (s.gt) s.gt.forEach((v, i) => { if (level.gates[i]) level.gates[i].open = !!v; });
+    if (s.c) s.c.forEach((v, i) => { if (level.crates[i]) { level.crates[i].x = v[0]; level.crates[i].y = v[1]; } });
+    if (s.m) s.m.forEach((v, i) => { if (level.moving[i]) { level.moving[i].x = v[0]; level.moving[i].y = v[1]; } });
     checkpointLit = !!s.lit;
     level.checkpoint.lit = checkpointLit;
   }
@@ -868,8 +890,9 @@
     updateHud();
 
     running = true;
-    if (gameMode === 'host' && peerReady && conn && !fromNetwork) {
-      conn.send({ t: 'start', lvl: currentLevelIdx });
+    if (gameMode === 'host' && peerReady && !fromNetwork) {
+      fbPut('meta/started', true);
+      fbPut('meta/lvl', currentLevelIdx);
     }
   }
 
@@ -968,10 +991,7 @@
 
     // Guest sends inputs and renders host snapshots
     if (gameMode === 'join') {
-      if (peerReady && conn) {
-        conn.send({ t: 'input', l: input.left ? 1 : 0, r: input.right ? 1 : 0, j: input.jump ? 1 : 0, jj: input.jumpJust ? 1 : 0 });
-      }
-      input.jumpJust = false;
+      sendGuestInput();
       updateParticles(dt);
       return;
     }
@@ -1290,31 +1310,112 @@
     ctx.stroke();
     ctx.restore();
 
-    // Characters
+    // Expressive Boy & Girl Characters
     const drawChar = (p, isActive) => {
+      const cx = p.x + p.w / 2;
+      const isBoy = p.id === 'boy';
+      const now = performance.now();
+      const moving = Math.abs(p.vx) > 0.3 && p.onGround;
+      const swing = moving ? Math.sin(now * 0.018) * 5 : 0;
+      const tailWave = Math.sin(now * 0.012 + (isBoy ? 0 : 1.5)) * 4;
+      const f = p.facing || 1;
+
       ctx.save();
-      // Scarf tail
+      ctx.translate(cx, p.y + p.h / 2);
+      if (p.grav < 0) ctx.scale(1, -1);
+      ctx.translate(-cx, -(p.y + p.h / 2));
+
+      // Flowing scarf (Boy) or ribbon (Girl)
+      ctx.save();
+      ctx.strokeStyle = isBoy ? '#38bdf8' : '#fb7185';
+      ctx.lineWidth = isBoy ? 5 : 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - f * 4, p.y + 18);
+      ctx.quadraticCurveTo(cx - f * 16, p.y + 16 + tailWave, cx - f * 24, p.y + 22 - tailWave * 0.6);
+      ctx.stroke();
+      ctx.restore();
+
+      // Animated Legs / Shoes
+      ctx.fillStyle = isBoy ? '#1e3a8a' : '#9f1239';
+      ctx.beginPath(); ctx.roundRect(cx - 8 + swing, p.y + p.h - 9, 7, 9, 3); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(cx + 1 - swing, p.y + p.h - 9, 7, 9, 3); ctx.fill();
+
+      // Outfit / Torso (Boy hoodie / Girl dress-tunic)
+      if (isBoy) {
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.roundRect(p.x + 2, p.y + 15, p.w - 4, p.h - 21, 7); ctx.fill();
+        // Hoodie stripe
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(cx - 2, p.y + 16, 4, p.h - 23);
+      } else {
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.moveTo(p.x + 6, p.y + 15);
+        ctx.lineTo(p.x + p.w - 6, p.y + 15);
+        ctx.lineTo(p.x + p.w + 2, p.y + p.h - 8);
+        ctx.lineTo(p.x - 2, p.y + p.h - 8);
+        ctx.closePath();
+        ctx.fill();
+        // Belt ribbon
+        ctx.fillStyle = '#fecdd3';
+        ctx.fillRect(p.x + 4, p.y + 21, p.w - 8, 3);
+      }
+
+      // Neck scarf wrap
       ctx.fillStyle = p.scarf;
-      ctx.beginPath(); ctx.roundRect(p.facing > 0 ? p.x - 10 : p.x + p.w - 2, p.y + 16, 12, 6, 3); ctx.fill();
-      // Body
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.roundRect(p.x, p.y + 12, p.w, p.h - 12, 8); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(cx - 9, p.y + 13, 18, 5, 3); ctx.fill();
+
       // Head
-      ctx.fillStyle = '#fde68a';
-      ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + 10, 11, 0, Math.PI * 2); ctx.fill();
-      // Hair cap
+      ctx.fillStyle = '#ffe4c4';
+      ctx.beginPath(); ctx.arc(cx, p.y + 7, 11.5, 0, Math.PI * 2); ctx.fill();
+
+      // Hair
+      if (isBoy) {
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(cx, p.y + 5, 11.5, Math.PI * 0.95, Math.PI * 2.05);
+        ctx.fill();
+        // Cute front hair spikes
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, p.y - 2); ctx.lineTo(cx - 3, p.y - 8); ctx.lineTo(cx + 1, p.y - 2);
+        ctx.lineTo(cx + 5, p.y - 9); ctx.lineTo(cx + 9, p.y - 1);
+        ctx.fill();
+      } else {
+        // Long hair ponytail swinging behind
+        ctx.fillStyle = '#4a2c2a';
+        ctx.beginPath();
+        ctx.ellipse(cx - f * 12, p.y + 10 + tailWave * 0.3, 6, 10, f * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        // Hair crown + bangs
+        ctx.beginPath();
+        ctx.arc(cx, p.y + 5, 12, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.fill();
+        // Cute pink bow on top
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath(); ctx.ellipse(cx - f * 5, p.y - 4, 5, 3, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx + f * 3, p.y - 4, 5, 3, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(cx - f * 1, p.y - 4, 2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Rosy cheeks
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+      ctx.beginPath(); ctx.arc(cx + f * 6, p.y + 10, 2.5, 0, Math.PI * 2); ctx.fill();
+
+      // Expressive eyes
       ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + 7, 11, Math.PI, 0); ctx.fill();
-      // Eye
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(p.x + p.w / 2 + p.facing * 4, p.y + 10, 2, 0, Math.PI * 2); ctx.fill();
-      // Active pointer triangle
+      ctx.beginPath(); ctx.arc(cx + f * 4.5, p.y + 7, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cx + f * 5.2, p.y + 6.2, 0.9, 0, Math.PI * 2); ctx.fill();
+
+      // Active pointer triangle (Solo mode)
       if (isActive && gameMode === 'solo') {
         ctx.fillStyle = '#fde047';
         ctx.beginPath();
-        ctx.moveTo(p.x + p.w / 2, p.y - 10);
-        ctx.lineTo(p.x + p.w / 2 - 5, p.y - 18);
-        ctx.lineTo(p.x + p.w / 2 + 5, p.y - 18);
+        ctx.moveTo(cx, p.y - 13);
+        ctx.lineTo(cx - 6, p.y - 21);
+        ctx.lineTo(cx + 6, p.y - 21);
         ctx.closePath(); ctx.fill();
       }
       ctx.restore();
