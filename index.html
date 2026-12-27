@@ -192,6 +192,8 @@
     font-weight: 800;
   }
 </style>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 </head>
 <body>
 
@@ -642,16 +644,27 @@
   const input2 = { left: false, right: false, jump: false, jumpJust: false };
   const remoteInput = { left: false, right: false, jump: false, jumpJust: false };
 
-  // ==================== FIREBASE REALTIME DATABASE MULTIPLAYER ====================
-  // Optional: Paste your Firebase Realtime Database URL below so you never have to type it in the app:
+  // ==================== FIREBASE REALTIME DATABASE (LIVE WEBSOCKET SDK) ====================
   let FIREBASE_DB_URL = 'https://duosync-be219-default-rtdb.asia-southeast1.firebasedatabase.app';
+  let fbApp = null;
+  let fbDb = null;
+  let roomRef = null;
   let peerReady = false;
   let lastSnapshotTime = 0;
   let lastInputTime = 0;
-  let lastPingTime = 0;
+  let lastSentInput = '';
   let roomCode = '';
-  let pollTimer = null;
-  let isPolling = false;
+  let guestInterp = null;
+
+  function initFirebaseDb() {
+    const url = getDbUrl();
+    if (!url || !window.firebase) return null;
+    if (!fbApp) {
+      fbApp = firebase.initializeApp({ databaseURL: url });
+      fbDb = firebase.database();
+    }
+    return fbDb;
+  }
 
   function getDbUrl() {
     const inp = document.getElementById('fbUrlInput');
@@ -660,45 +673,25 @@
     u = u.replace(/\/+$/, '');
     if (!u.startsWith('http')) u = 'https://' + u;
     FIREBASE_DB_URL = u;
-    try { localStorage.setItem('duosync_fb_url', u); } catch (e) {}
     return u;
   }
 
-  function fbPath(path) {
-    return getDbUrl() + '/duosync_rooms/' + roomCode + '/' + path + '.json';
-  }
-
-  async function fbPut(path, data) {
-    const url = getDbUrl();
-    if (!url || !roomCode) return false;
-    try {
-      const res = await fetch(fbPath(path), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      });
-      return res.ok;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  async function fbGet(path) {
-    const url = getDbUrl();
-    if (!url || !roomCode) return null;
-    try {
-      const res = await fetch(fbPath(path), { cache: 'no-store' });
-      if (!res.ok) return null;
-      return await res.json();
-    } catch (e) {
-      return null;
-    }
+  function fbPut(path, data) {
+    const db = initFirebaseDb();
+    if (!db || !roomCode) return Promise.resolve(false);
+    return db.ref('duosync_rooms/' + roomCode + '/' + path).set(data).then(() => true).catch(() => false);
   }
 
   function closePeer() {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (roomRef) {
+      try { roomRef.off(); } catch (e) {}
+      try { roomRef.child('meta').off(); } catch (e) {}
+      try { roomRef.child('input').off(); } catch (e) {}
+      try { roomRef.child('state').off(); } catch (e) {}
+      roomRef = null;
+    }
     peerReady = false;
-    isPolling = false;
+    guestInterp = null;
     document.getElementById('pingBadge').classList.add('hidden');
   }
 
@@ -711,67 +704,56 @@
     document.getElementById('joinPanel').classList.toggle('hidden', mode !== 'join');
     document.getElementById('lobbyTitle').textContent = mode === 'host' ? 'Host Online Room' : 'Join Online Room';
 
-    const urlInput = document.getElementById('fbUrlInput');
-    if (FIREBASE_DB_URL) urlInput.value = FIREBASE_DB_URL;
-
     closePeer();
+
+    const db = initFirebaseDb();
+    if (!db) {
+      document.getElementById('lobbyStatus').textContent = 'Realtime engine loading or blocked. Refresh and try again.';
+      return;
+    }
 
     if (mode === 'host') {
       roomCode = String(Math.floor(1000 + Math.random() * 9000));
       document.getElementById('roomCodeDisplay').textContent = roomCode;
-      if (!getDbUrl()) {
-        document.getElementById('lobbyStatus').textContent = 'Paste your Firebase Realtime Database URL above first, then tap Back → Online Host.';
-        return;
-      }
       createFirebaseRoom();
     } else {
-      document.getElementById('lobbyStatus').textContent = getDbUrl()
-        ? 'Enter the 4-digit room code from Host and tap Join Room.'
-        : 'Paste your Firebase Realtime Database URL above, enter the 4-digit code, and tap Join Room.';
+      document.getElementById('lobbyStatus').textContent = 'Enter the 4-digit room code from Host and tap Join Room.';
     }
   }
 
   async function createFirebaseRoom() {
-    document.getElementById('lobbyStatus').textContent = 'Creating room ' + roomCode + '...';
+    const db = initFirebaseDb();
+    document.getElementById('lobbyStatus').textContent = 'Creating live room ' + roomCode + '...';
+    roomRef = db.ref('duosync_rooms/' + roomCode);
     const ok = await fbPut('meta', { created: Date.now(), started: false, lvl: currentLevelIdx, joined: false });
     if (!ok) {
-      document.getElementById('lobbyStatus').textContent = 'Could not reach Firebase. Check the URL & make sure Test Mode is enabled.';
+      document.getElementById('lobbyStatus').textContent = 'Could not reach Firebase. Check Test Mode rules.';
       return;
     }
     document.getElementById('lobbyStatus').textContent = 'Waiting for partner to join with code ' + roomCode + '...';
-    startHostPolling();
-  }
 
-  function startHostPolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(async () => {
-      if (isPolling) return;
-      isPolling = true;
-      try {
-        if (!peerReady) {
-          const meta = await fbGet('meta');
-          if (meta && meta.joined) {
-            peerReady = true;
-            document.getElementById('pingBadge').classList.remove('hidden');
-            document.getElementById('lobbyStatus').textContent = 'Partner connected! Ready to start.';
-            document.getElementById('btnStartOnline').classList.remove('hidden');
-          }
-        } else if (running) {
-          const t0 = performance.now();
-          const data = await fbGet('input');
-          const rtt = Math.max(1, Math.round(performance.now() - t0));
-          document.getElementById('pingBadge').textContent = rtt + ' ms';
-          if (data) {
-            remoteInput.left = !!data.l;
-            remoteInput.right = !!data.r;
-            if (data.jj) remoteInput.jumpJust = true;
-            remoteInput.jump = !!data.j;
-          }
-        }
-      } finally {
-        isPolling = false;
+    roomRef.child('meta').on('value', (snap) => {
+      const meta = snap.val();
+      if (meta && meta.joined && !peerReady) {
+        peerReady = true;
+        document.getElementById('pingBadge').classList.remove('hidden');
+        document.getElementById('pingBadge').textContent = 'LIVE';
+        document.getElementById('lobbyStatus').textContent = 'Partner connected! Ready to start.';
+        document.getElementById('btnStartOnline').classList.remove('hidden');
       }
-    }, 90);
+    });
+
+    roomRef.child('input').on('value', (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      remoteInput.left = !!data.l;
+      remoteInput.right = !!data.r;
+      if (data.jj && data.ts !== lastInputTime) {
+        lastInputTime = data.ts || Date.now();
+        remoteInput.jumpJust = true;
+      }
+      remoteInput.jump = !!data.j;
+    });
   }
 
   async function connectToHost() {
@@ -780,57 +762,53 @@
       document.getElementById('lobbyStatus').textContent = 'Please enter a valid 4-digit code.';
       return;
     }
-    if (!getDbUrl()) {
-      document.getElementById('lobbyStatus').textContent = 'Paste your Firebase Realtime Database URL above first.';
+    const db = initFirebaseDb();
+    if (!db) {
+      document.getElementById('lobbyStatus').textContent = 'Realtime engine not ready. Refresh and retry.';
       return;
     }
     roomCode = code;
-    document.getElementById('lobbyStatus').textContent = 'Joining room ' + code + '...';
-    const meta = await fbGet('meta');
-    if (!meta) {
-      document.getElementById('lobbyStatus').textContent = 'Room ' + code + ' not found. Check the code & Firebase URL.';
-      return;
-    }
-    await fbPut('meta/joined', true);
-    peerReady = true;
-    document.getElementById('pingBadge').classList.remove('hidden');
-    document.getElementById('lobbyStatus').textContent = 'Connected! Waiting for Host to start...';
-    startGuestPolling();
-  }
+    roomRef = db.ref('duosync_rooms/' + roomCode);
+    document.getElementById('lobbyStatus').textContent = 'Joining live room ' + code + '...';
 
-  function startGuestPolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(async () => {
-      if (isPolling) return;
-      isPolling = true;
-      try {
-        if (!running) {
-          const meta = await fbGet('meta');
-          if (meta && meta.started) {
-            currentLevelIdx = meta.lvl || 0;
-            startLevel(currentLevelIdx, true);
-          }
-        } else {
-          const t0 = performance.now();
-          const s = await fbGet('state');
-          const rtt = Math.max(1, Math.round(performance.now() - t0));
-          document.getElementById('pingBadge').textContent = rtt + ' ms';
-          if (s) applySnapshot(s);
-        }
-      } finally {
-        isPolling = false;
+    try {
+      const snap = await roomRef.child('meta').once('value');
+      if (!snap.exists()) {
+        document.getElementById('lobbyStatus').textContent = 'Room ' + code + ' not found. Check the code & retry.';
+        return;
       }
-    }, 90);
+      await roomRef.child('meta/joined').set(true);
+      peerReady = true;
+      document.getElementById('pingBadge').classList.remove('hidden');
+      document.getElementById('pingBadge').textContent = 'LIVE';
+      document.getElementById('lobbyStatus').textContent = 'Connected! Waiting for Host to start...';
+
+      roomRef.child('meta').on('value', (mSnap) => {
+        const meta = mSnap.val();
+        if (meta && meta.started && !running) {
+          currentLevelIdx = meta.lvl || 0;
+          startLevel(currentLevelIdx, true);
+        }
+      });
+
+      roomRef.child('state').on('value', (sSnap) => {
+        const s = sSnap.val();
+        if (s) applySnapshot(s);
+      });
+    } catch (e) {
+      document.getElementById('lobbyStatus').textContent = 'Could not join room ' + code + '. Retry.';
+    }
   }
 
   function sendSnapshot() {
-    if (!peerReady || gameMode !== 'host') return;
+    if (!peerReady || gameMode !== 'host' || !roomRef) return;
     const now = performance.now();
-    if (now - lastSnapshotTime < 85) return;
+    // Send live state ~25 times/sec over WebSocket (much smoother than 11/sec REST)
+    if (now - lastSnapshotTime < 40) return;
     lastSnapshotTime = now;
-    fbPut('state', {
-      b: [Math.round(boy.x), Math.round(boy.y), boy.facing, boy.grav],
-      g: [Math.round(girl.x), Math.round(girl.y), girl.facing, girl.grav],
+    roomRef.child('state').set({
+      b: [Math.round(boy.x), Math.round(boy.y), boy.facing, boy.grav, Math.round(boy.vx)],
+      g: [Math.round(girl.x), Math.round(girl.y), girl.facing, girl.grav, Math.round(girl.vx)],
       p: level.plates.map(p => p.pressed ? 1 : 0),
       gt: level.gates.map(g => g.open ? 1 : 0),
       c: level.crates.map(c => [Math.round(c.x), Math.round(c.y)]),
@@ -840,24 +818,25 @@
   }
 
   function sendGuestInput() {
-    if (!peerReady || gameMode !== 'join') return;
-    const now = performance.now();
-    if (!input.jumpJust && now - lastInputTime < 75) return;
-    lastInputTime = now;
+    if (!peerReady || gameMode !== 'join' || !roomRef) return;
+    const l = input.left ? 1 : 0;
+    const r = input.right ? 1 : 0;
+    const j = input.jump ? 1 : 0;
     const jj = input.jumpJust ? 1 : 0;
     input.jumpJust = false;
-    fbPut('input', {
-      l: input.left ? 1 : 0,
-      r: input.right ? 1 : 0,
-      j: input.jump ? 1 : 0,
-      jj
-    });
+    const key = l + '' + r + '' + j;
+    // Send immediately when any button changes or on jump
+    if (jj || key !== lastSentInput) {
+      lastSentInput = key;
+      roomRef.child('input').set({ l, r, j, jj, ts: Date.now() });
+    }
   }
 
   function applySnapshot(s) {
     if (!level || !s || !s.b || !s.g) return;
-    boy.x = s.b[0]; boy.y = s.b[1]; boy.facing = s.b[2]; boy.grav = s.b[3];
-    girl.x = s.g[0]; girl.y = s.g[1]; girl.facing = s.g[2]; girl.grav = s.g[3];
+    guestInterp = s;
+    boy.facing = s.b[2]; boy.grav = s.b[3]; boy.vx = s.b[4] || 0;
+    girl.facing = s.g[2]; girl.grav = s.g[3]; girl.vx = s.g[4] || 0;
     if (s.p) s.p.forEach((v, i) => { if (level.plates[i]) level.plates[i].pressed = !!v; });
     if (s.gt) s.gt.forEach((v, i) => { if (level.gates[i]) level.gates[i].open = !!v; });
     if (s.c) s.c.forEach((v, i) => { if (level.crates[i]) { level.crates[i].x = v[0]; level.crates[i].y = v[1]; } });
@@ -989,9 +968,19 @@
   function update(dt) {
     if (!running || !level) return;
 
-    // Guest sends inputs and renders host snapshots
+    // Guest sends inputs and smoothly interpolates host WebSocket snapshots
     if (gameMode === 'join') {
       sendGuestInput();
+      if (guestInterp) {
+        const lerp = 0.35;
+        const bx = guestInterp.b[0], by = guestInterp.b[1];
+        const gx = guestInterp.g[0], gy = guestInterp.g[1];
+        // Snap if respawned far away, otherwise glide smoothly
+        if (Math.hypot(bx - boy.x, by - boy.y) > 120) { boy.x = bx; boy.y = by; }
+        else { boy.x += (bx - boy.x) * lerp; boy.y += (by - boy.y) * lerp; }
+        if (Math.hypot(gx - girl.x, gy - girl.y) > 120) { girl.x = gx; girl.y = gy; }
+        else { girl.x += (gx - girl.x) * lerp; girl.y += (gy - girl.y) * lerp; }
+      }
       updateParticles(dt);
       return;
     }
