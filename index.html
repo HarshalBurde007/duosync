@@ -104,7 +104,8 @@
     background: radial-gradient(circle at 50% 25%, rgba(76,29,149,0.55), rgba(15,10,28,0.92));
     backdrop-filter: blur(10px);
   }
-  .overlay.hidden { display: none; }
+  .hidden { display: none !important; }
+  .overlay.hidden { display: none !important; }
   .card {
     width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
     background: rgba(24, 18, 44, 0.92);
@@ -667,9 +668,12 @@
   const PEER_CONFIG = {
     debug: 1,
     config: {
+      iceCandidatePoolSize: 4,
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:global.stun.twilio.com:3478' },
         { urls: 'stun:stun.relay.metered.ca:80' },
         {
           urls: 'turn:global.relay.metered.ca:80',
@@ -677,7 +681,22 @@
           credential: '36tL13F2z3qG4N0L'
         },
         {
+          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+          username: 'e8dd65b92f6dde431f6d0d6e',
+          credential: '36tL13F2z3qG4N0L'
+        },
+        {
+          urls: 'turn:global.relay.metered.ca:443',
+          username: 'e8dd65b92f6dde431f6d0d6e',
+          credential: '36tL13F2z3qG4N0L'
+        },
+        {
           urls: 'turn:global.relay.metered.ca:443?transport=tcp',
+          username: 'e8dd65b92f6dde431f6d0d6e',
+          credential: '36tL13F2z3qG4N0L'
+        },
+        {
+          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
           username: 'e8dd65b92f6dde431f6d0d6e',
           credential: '36tL13F2z3qG4N0L'
         }
@@ -741,13 +760,13 @@
     peer = new window.Peer(PEER_CONFIG);
     peer.on('open', () => {
       document.getElementById('lobbyStatus').textContent = 'Reaching Host ' + code + '...';
-      conn = peer.connect('duosync-host-' + code, { reliable: true });
+      conn = peer.connect('duosync-host-' + code, { reliable: true, serialization: 'json' });
       setupConnHandlers(false);
       connectTimeout = setTimeout(() => {
         if (!peerReady) {
-          document.getElementById('lobbyStatus').textContent = 'Timed out reaching room ' + code + '. Make sure Host stays on the room screen & retry.';
+          document.getElementById('lobbyStatus').textContent = 'Network blocked handshake for room ' + code + '. Try switching Host or Joiner to the same Wi-Fi/hotspot & retry.';
         }
-      }, 12000);
+      }, 18000);
     });
     peer.on('error', (err) => {
       clearTimeout(connectTimeout);
@@ -781,6 +800,9 @@
       } else if (data.t === 'state' && !isHost) {
         applySnapshot(data);
       }
+    });
+    conn.on('error', (err) => {
+      document.getElementById('lobbyStatus').textContent = 'Connection error: ' + (err && err.type ? err.type : 'blocked');
     });
     conn.on('close', () => {
       peerReady = false;
