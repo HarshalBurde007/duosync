@@ -664,6 +664,28 @@
     document.getElementById('pingBadge').classList.add('hidden');
   }
 
+  const PEER_CONFIG = {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        {
+          urls: 'turn:global.relay.metered.ca:80',
+          username: 'e8dd65b92f6dde431f6d0d6e',
+          credential: '36tL13F2z3qG4N0L'
+        },
+        {
+          urls: 'turn:global.relay.metered.ca:443?transport=tcp',
+          username: 'e8dd65b92f6dde431f6d0d6e',
+          credential: '36tL13F2z3qG4N0L'
+        }
+      ]
+    }
+  };
+  let connectTimeout = null;
+
   function openLobby(mode) {
     gameMode = mode;
     document.getElementById('startScreen').classList.add('hidden');
@@ -675,6 +697,7 @@
     document.getElementById('lobbyStatus').textContent = 'Loading networking...';
 
     closePeer();
+    clearTimeout(connectTimeout);
     loadPeerJS((ok) => {
       if (!ok) {
         document.getElementById('lobbyStatus').textContent = 'Offline or blocked. You can still play Solo or Local Duo!';
@@ -684,16 +707,17 @@
         roomCode = String(Math.floor(1000 + Math.random() * 9000));
         document.getElementById('roomCodeDisplay').textContent = roomCode;
         document.getElementById('lobbyStatus').textContent = 'Creating room ' + roomCode + '...';
-        peer = new window.Peer('duosync-host-' + roomCode);
+        peer = new window.Peer('duosync-host-' + roomCode, PEER_CONFIG);
         peer.on('open', () => {
           document.getElementById('lobbyStatus').textContent = 'Waiting for partner to join with code ' + roomCode + '...';
         });
         peer.on('connection', (c) => {
           conn = c;
+          document.getElementById('lobbyStatus').textContent = 'Partner found! Handshaking...';
           setupConnHandlers(true);
         });
         peer.on('error', (err) => {
-          document.getElementById('lobbyStatus').textContent = 'Network error: ' + (err.type || 'retry');
+          document.getElementById('lobbyStatus').textContent = 'Host error: ' + (err.type || 'network') + '. Tap Back and retry.';
         });
       } else {
         document.getElementById('lobbyStatus').textContent = 'Enter the 4-digit room code from Host.';
@@ -711,20 +735,29 @@
       document.getElementById('lobbyStatus').textContent = 'Networking not loaded yet.';
       return;
     }
+    clearTimeout(connectTimeout);
     document.getElementById('lobbyStatus').textContent = 'Connecting to room ' + code + '...';
     if (peer) try { peer.destroy(); } catch (e) {}
-    peer = new window.Peer();
+    peer = new window.Peer(PEER_CONFIG);
     peer.on('open', () => {
-      conn = peer.connect('duosync-host-' + code, { reliable: false });
+      document.getElementById('lobbyStatus').textContent = 'Reaching Host ' + code + '...';
+      conn = peer.connect('duosync-host-' + code, { reliable: true });
       setupConnHandlers(false);
+      connectTimeout = setTimeout(() => {
+        if (!peerReady) {
+          document.getElementById('lobbyStatus').textContent = 'Timed out reaching room ' + code + '. Make sure Host stays on the room screen & retry.';
+        }
+      }, 12000);
     });
-    peer.on('error', () => {
-      document.getElementById('lobbyStatus').textContent = 'Could not reach room ' + code + '. Check code & retry.';
+    peer.on('error', (err) => {
+      clearTimeout(connectTimeout);
+      document.getElementById('lobbyStatus').textContent = 'Error (' + (err.type || 'unknown') + '). Check room code & retry.';
     });
   }
 
   function setupConnHandlers(isHost) {
     conn.on('open', () => {
+      clearTimeout(connectTimeout);
       peerReady = true;
       document.getElementById('pingBadge').classList.remove('hidden');
       document.getElementById('lobbyStatus').textContent = isHost ? 'Partner connected! Ready to start.' : 'Connected! Waiting for Host to start...';
