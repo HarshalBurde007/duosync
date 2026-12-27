@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="author" content="Harshal B." />
+<title>DuoSync - Co-op Tether Platformer</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #140f24; color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; border-radius: 999px;
+    background: rgba(20, 16, 36, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    max-width: 96vw; white-space: nowrap;
+    font-size: 12px; font-weight: 600;
+  }
+  #hud.hidden { display: none; }
+  .hud-btn {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08);
+    color: #f8fafc; border-radius: 999px;
+    padding: 4px 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .hud-btn:active { transform: scale(0.94); background: rgba(255,255,255,0.2); }
+  .hud-title {
+    max-width: 110px; overflow: hidden; text-overflow: ellipsis;
+    color: #fde68a; font-size: 12px;
+  }
+  .hud-sep { width: 1px; height: 16px; background: rgba(255,255,255,0.18); }
+  #pingBadge {
+    font-size: 11px; color: #34d399; padding: 2px 6px; border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16,185,129,0.3);
+  }
+  #pingBadge.hidden { display: none; }
+
+  /* Toast */
+  #toast {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    z-index: 25; padding: 7px 14px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fef3c7; font-size: 13px; font-weight: 700;
+    pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Compact Semi-Transparent Touch Controls */
+  #touchControls {
+    position: fixed; inset: 0; pointer-events: none; z-index: 15;
+  }
+  #touchControls.hidden { display: none; }
+  .pad-left {
+    position: fixed; left: max(12px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex; gap: 10px; pointer-events: none;
+  }
+  .pad-right {
+    position: fixed; right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex; gap: 10px; align-items: flex-end; pointer-events: none;
+  }
+  .ctrl-btn {
+    pointer-events: auto;
+    width: 54px; height: 54px; border-radius: 16px;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff; font-size: 20px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0.48; transition: opacity 0.1s, transform 0.1s;
+    backdrop-filter: blur(4px);
+    touch-action: none;
+  }
+  .ctrl-btn.jump {
+    width: 64px; height: 64px; border-radius: 18px;
+    background: rgba(56, 189, 248, 0.22);
+    border-color: rgba(125, 211, 252, 0.55);
+    font-size: 22px;
+  }
+  .ctrl-btn.swap {
+    width: 48px; height: 48px; font-size: 16px;
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(253, 224, 71, 0.5);
+  }
+  .ctrl-btn.active, .ctrl-btn:active { opacity: 0.92; transform: scale(0.93); }
+
+  /* Overlay Screens */
+  .overlay {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    background: radial-gradient(circle at 50% 25%, rgba(76,29,149,0.55), rgba(15,10,28,0.92));
+    backdrop-filter: blur(10px);
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
+    background: rgba(24, 18, 44, 0.92);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 22px; padding: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    text-align: center;
+  }
+  .logo {
+    font-size: 32px; font-weight: 900; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #38bdf8, #fde047, #fb7185);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 4px;
+  }
+  .subtitle { font-size: 13px; color: #cbd5e1; margin-bottom: 14px; }
+  .section-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: #94a3b8; margin: 12px 0 8px; font-weight: 700;
+  }
+  .mode-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px;
+  }
+  .mode-btn {
+    border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); color: #e2e8f0;
+    border-radius: 14px; padding: 10px 8px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .mode-btn.selected {
+    border-color: #fde047; background: rgba(253, 224, 71, 0.16); color: #fef9c3;
+  }
+  .lvl-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 14px;
+  }
+  .lvl-btn {
+    border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); color: #f8fafc;
+    border-radius: 12px; padding: 8px 4px; cursor: pointer;
+    font-size: 13px; font-weight: 800; display: flex; flex-direction: column; align-items: center;
+  }
+  .lvl-btn span { font-size: 9px; font-weight: 600; color: #94a3b8; margin-top: 2px; }
+  .lvl-btn.selected {
+    border-color: #38bdf8; background: rgba(56,189,248,0.22); color: #fff;
+  }
+  .lvl-btn.selected span { color: #bae6fd; }
+  .primary-btn {
+    width: 100%; border: none; border-radius: 14px;
+    padding: 13px 16px; font-size: 15px; font-weight: 800;
+    color: #0f172a;
+    background: linear-gradient(90deg, #38bdf8, #fde047);
+    cursor: pointer; box-shadow: 0 8px 24px rgba(56,189,248,0.25);
+  }
+  .primary-btn:active { transform: scale(0.98); }
+  .secondary-btn {
+    width: 100%; margin-top: 8px;
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 12px;
+    padding: 10px 14px; font-size: 13px; font-weight: 700;
+    color: #e2e8f0; background: rgba(255,255,255,0.08); cursor: pointer;
+  }
+  .room-code-box {
+    font-size: 30px; font-weight: 900; letter-spacing: 6px;
+    color: #fde047; background: rgba(0,0,0,0.3);
+    border: 1.5px dashed rgba(253,224,71,0.5);
+    border-radius: 14px; padding: 12px; margin: 10px 0;
+  }
+  .code-input {
+    width: 100%; text-align: center; font-size: 24px; font-weight: 800;
+    letter-spacing: 6px; padding: 10px; border-radius: 12px;
+    border: 1.5px solid rgba(255,255,255,0.25);
+    background: rgba(15,23,42,0.8); color: #fff; margin: 10px 0;
+  }
+  .status-text { font-size: 12px; color: #cbd5e1; margin: 8px 0; min-height: 18px; }
+  .owner-credit {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+    letter-spacing: 0.02em;
+  }
+  .owner-credit span {
+    color: #fde047;
+    font-weight: 800;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud" class="hidden">
+  <button class="hud-btn" id="btnMenu" title="Menu">🏠</button>
+  <span class="hud-title" id="hudTitle">Lv 1</span>
+  <div class="hud-sep"></div>
+  <button class="hud-btn" id="btnMode" title="Mode">Solo</button>
+  <button class="hud-btn" id="btnChar" title="Active Character">● Boy</button>
+  <button class="hud-btn" id="btnLantern" title="Respawn at Lantern">🏮</button>
+  <button class="hud-btn" id="btnSound" title="Toggle Sound">🔊</button>
+  <span id="pingBadge" class="hidden">-- ms</span>
+</div>
+
+<div id="toast"></div>
+
+<div id="touchControls" class="hidden">
+  <div class="pad-left">
+    <button class="ctrl-btn" id="btnLeft" aria-label="Left">◀</button>
+    <button class="ctrl-btn" id="btnRight" aria-label="Right">▶</button>
+  </div>
+  <div class="pad-right">
+    <button class="ctrl-btn swap" id="btnSwap" aria-label="Swap">⇄</button>
+    <button class="ctrl-btn jump" id="btnJump" aria-label="Jump">▲</button>
+  </div>
+</div>
+
+<!-- Start Screen -->
+<div id="startScreen" class="overlay">
+  <div class="card">
+    <div class="logo">DuoSync</div>
+    <div class="subtitle">10-Level Co-op Tether Platformer</div>
+
+    <div class="section-label">Choose Mode</div>
+    <div class="mode-grid">
+      <button class="mode-btn selected" data-mode="solo">👤 Solo (Swap)</button>
+      <button class="mode-btn" data-mode="duo">👥 Local Duo</button>
+      <button class="mode-btn" data-mode="host">🌐 Online Host</button>
+      <button class="mode-btn" data-mode="join">🔗 Online Join</button>
+    </div>
+
+    <div class="section-label">Select Level (1–10)</div>
+    <div class="lvl-grid" id="levelGrid"></div>
+
+    <button class="primary-btn" id="btnStart">Start Adventure</button>
+    <div class="owner-credit">Created &amp; Owned by <span>Harshal B.</span></div>
+  </div>
+</div>
+
+<!-- Online Lobby Modal -->
+<div id="lobbyScreen" class="overlay hidden">
+  <div class="card">
+    <div class="logo" style="font-size:24px;" id="lobbyTitle">Online Room</div>
+    <div class="subtitle" id="lobbySub">Connect directly phone-to-phone</div>
+
+    <div id="hostPanel" class="hidden">
+      <div class="room-code-box" id="roomCodeDisplay">----</div>
+      <button class="secondary-btn" id="btnCopyCode">📋 Copy Room Code</button>
+    </div>
+
+    <div id="joinPanel" class="hidden">
+      <input type="text" maxlength="4" inputmode="numeric" id="joinCodeInput" class="code-input" placeholder="1234" />
+      <button class="primary-btn" id="btnConnectRoom">Join Room</button>
+    </div>
+
+    <div class="status-text" id="lobbyStatus">Initializing...</div>
+    <button class="primary-btn hidden" id="btnStartOnline">Start Game Together</button>
+    <button class="secondary-btn" id="btnCancelLobby">← Back to Menu</button>
+  </div>
+</div>
+
+<!-- Level Complete Overlay -->
+<div id="winScreen" class="overlay hidden">
+  <div class="card">
+    <div class="logo" style="font-size:28px;" id="winTitle">Level Complete!</div>
+    <div class="subtitle" id="winSub">Both reached the Heart Portal together!</div>
+    <button class="primary-btn" id="btnNextLevel">Next Level →</button>
+    <button class="secondary-btn" id="btnReplayLevel">↻ Replay Level</button>
+    <button class="secondary-btn" id="btnWinMenu">🏠 Menu</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== AUDIO ====================
+  let audioCtx = null;
+  let soundOn = true;
+  function ensureAudio() {
+    if (!soundOn) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function tone(freq, dur = 0.12, type = 'sine', vol = 0.12, endFreq = null) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + dur);
+  }
+  const sfxJump = () => tone(320, 0.11, 'triangle', 0.12, 540);
+  const sfxBounce = () => tone(240, 0.22, 'sine', 0.16, 780);
+  const sfxLatch = () => { tone(523, 0.1, 'triangle', 0.13); setTimeout(() => tone(784, 0.18, 'triangle', 0.13), 80); };
+  const sfxLantern = () => { tone(660, 0.12, 'sine', 0.12); setTimeout(() => tone(880, 0.2, 'sine', 0.12), 90); };
+  const sfxSnap = () => tone(220, 0.24, 'sawtooth', 0.12, 90);
+  const sfxWin = () => { tone(523, 0.12, 'triangle', 0.14); setTimeout(() => tone(659, 0.12, 'triangle', 0.14), 110); setTimeout(() => tone(784, 0.22, 'triangle', 0.15), 220); setTimeout(() => tone(1046, 0.32, 'sine', 0.15), 340); };
+
+  // ==================== HELPERS ====================
+  function rectOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+  function isStandingOn(top, bottom) {
+    const horiz = top.x + top.w > bottom.x + 2 && top.x < bottom.x + bottom.w - 2;
+    const vert = Math.abs((top.y + top.h) - bottom.y) <= 7;
+    return horiz && vert;
+  }
+  let toastTimer = null;
+  function showToast(msg, ms = 1900) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  // ==================== PARTICLES ====================
+  let particles = [];
+  function spawnDust(x, y, color = '#e2e8f0', count = 6) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x, y, vx: (Math.random() - 0.5) * 3.5, vy: -Math.random() * 2.2 - 0.4,
+        life: 0.4 + Math.random() * 0.25, maxLife: 0.65, size: 3 + Math.random() * 3, color
+      });
+    }
+  }
+  function spawnSparks(x, y, color = '#fde047', count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 1.8 + Math.random() * 4.5;
+      particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.2,
+        life: 0.55 + Math.random() * 0.35, maxLife: 0.9, size: 3 + Math.random() * 3, color
+      });
+    }
+  }
+  function spawnConfetti(x, y, count = 40) {
+    const colors = ['#38bdf8', '#fb7185', '#fde047', '#34d399', '#c084fc'];
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 2 + Math.random() * 6;
+      particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3,
+        life: 1.0 + Math.random() * 0.6, maxLife: 1.6, size: 4 + Math.random() * 4,
+        color: colors[i % colors.length]
+      });
+    }
+  }
+
+  // ==================== CONSTANTS ====================
+  const GRAVITY = 0.55;
+  const MOVE_SPEED = 4.6;
+  const JUMP_VEL = -13.2;
+  const BOUNCE_VEL = -18.6;
+  const MAX_TETHER = 195;
+  const FALL_LIMIT = 960;
+
+  // ==================== 10 VERIFIED LEVELS ====================
+  // All plates use latch: true so tethered players are never soft-locked.
+  // All gates are 640px tall floor-to-ceiling sealed.
+  // Ledges after bounce pads are 200-235px higher so bounce pads are mandatory.
+  function makeLevels() {
+    return [
+      {
+        name: "The Broken Ascent", diff: "Easy",
+        spawn: { x: 110, y: 460 },
+        checkpoint: { x: 650, y: 310, lit: false },
+        portal: { x: 1140, y: 290 },
+        platforms: [
+          { x: 40, y: 500, w: 260, h: 160, style: 'grass' },
+          { x: 350, y: 455, w: 120, h: 28, style: 'stone' },
+          { x: 515, y: 405, w: 115, h: 28, style: 'grass' },
+          { x: 640, y: 350, w: 220, h: 28, style: 'wood' },
+          { x: 920, y: 350, w: 120, h: 28, style: 'stone' },
+          { x: 1080, y: 350, w: 180, h: 160, style: 'grass' }
+        ],
+        plates: [{ id: 'g1', x: 750, y: 340, w: 56, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 890, y: -120, w: 22, h: 640, color: '#38bdf8', open: false }],
+        bounces: [], crates: [], moving: [], runes: []
+      },
+      {
+        name: "First Gap", diff: "Easy+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 540, y: 220, lit: false },
+        portal: { x: 1210, y: 200 },
+        platforms: [
+          { x: 40, y: 500, w: 230, h: 160, style: 'grass' },
+          { x: 330, y: 485, w: 110, h: 28, style: 'stone' },
+          { x: 485, y: 260, w: 210, h: 28, style: 'wood' },
+          { x: 760, y: 320, w: 130, h: 28, style: 'stone' },
+          { x: 950, y: 260, w: 120, h: 28, style: 'grass' },
+          { x: 1130, y: 260, w: 200, h: 160, style: 'grass' }
+        ],
+        plates: [{ id: 'g1', x: 795, y: 310, w: 56, h: 10, color: '#fb7185', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1100, y: -180, w: 22, h: 640, color: '#fb7185', open: false }],
+        bounces: [{ x: 355, y: 471, w: 58, h: 14 }],
+        crates: [], moving: [], runes: []
+      },
+      {
+        name: "Pendulum Canyon", diff: "Med-",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 710, y: 300, lit: false },
+        portal: { x: 1320, y: 200 },
+        platforms: [
+          { x: 40, y: 500, w: 210, h: 160, style: 'grass' },
+          { x: 660, y: 340, w: 180, h: 28, style: 'wood' },
+          { x: 1040, y: 260, w: 140, h: 28, style: 'stone' },
+          { x: 1250, y: 260, w: 190, h: 160, style: 'grass' }
+        ],
+        moving: [
+          { x: 310, y: 450, w: 110, h: 24, startX: 310, startY: 450, dx: 220, dy: -60, speed: 0.022, t: 0, vx: 0, vy: 0 },
+          { x: 880, y: 470, w: 100, h: 24, startX: 880, startY: 470, dx: 0, dy: -160, speed: 0.025, t: 1.5, vx: 0, vy: 0 }
+        ],
+        bounces: [{ x: 780, y: 326, w: 52, h: 14 }],
+        plates: [{ id: 'g1', x: 1075, y: 250, w: 56, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1215, y: -180, w: 22, h: 640, color: '#38bdf8', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Crate & Switch", diff: "Medium",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 680, y: 350, lit: false },
+        portal: { x: 1320, y: 280 },
+        platforms: [
+          { x: 40, y: 500, w: 420, h: 160, style: 'wood' },
+          { x: 520, y: 440, w: 110, h: 28, style: 'stone' },
+          { x: 640, y: 390, w: 240, h: 28, style: 'grass' },
+          { x: 950, y: 340, w: 200, h: 28, style: 'stone' },
+          { x: 1220, y: 340, w: 220, h: 160, style: 'grass' }
+        ],
+        crates: [{ x: 240, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false }],
+        plates: [
+          { id: 'g1', x: 350, y: 490, w: 56, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 1010, y: 330, w: 56, h: 10, color: '#38bdf8', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 470, y: -80, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 1185, y: -120, w: 22, h: 640, color: '#38bdf8', open: false }
+        ],
+        bounces: [], moving: [], runes: []
+      },
+      {
+        name: "Pressure Gauntlet", diff: "Med+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 760, y: 310, lit: false },
+        portal: { x: 1470, y: 190 },
+        platforms: [
+          { x: 40, y: 500, w: 290, h: 160, style: 'stone' },
+          { x: 390, y: 455, w: 250, h: 28, style: 'wood' },
+          { x: 710, y: 350, w: 220, h: 28, style: 'grass' },
+          { x: 1150, y: 250, w: 190, h: 28, style: 'wood' },
+          { x: 1400, y: 250, w: 210, h: 160, style: 'grass' }
+        ],
+        crates: [
+          { x: 200, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 490, y: 415, w: 40, h: 40, vx: 0, vy: 0, onGround: false }
+        ],
+        moving: [
+          { x: 970, y: 420, w: 110, h: 24, startX: 970, startY: 420, dx: 0, dy: -165, speed: 0.026, t: 0, vx: 0, vy: 0 }
+        ],
+        plates: [
+          { id: 'g1', x: 255, y: 490, w: 54, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 560, y: 445, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1205, y: 240, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 345, y: -80, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 665, y: -120, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1365, y: -180, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        bounces: [], runes: []
+      },
+      {
+        name: "Twin Elevators", diff: "Hard-",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 820, y: 240, lit: false },
+        portal: { x: 1470, y: 170 },
+        platforms: [
+          { x: 40, y: 500, w: 210, h: 160, style: 'grass' },
+          { x: 450, y: 390, w: 110, h: 28, style: 'stone' },
+          { x: 770, y: 280, w: 190, h: 28, style: 'wood' },
+          { x: 1220, y: 230, w: 130, h: 28, style: 'stone' },
+          { x: 1400, y: 230, w: 200, h: 160, style: 'grass' }
+        ],
+        moving: [
+          { x: 285, y: 480, w: 100, h: 24, startX: 285, startY: 480, dx: 0, dy: -160, speed: 0.028, t: 0, vx: 0, vy: 0 },
+          { x: 605, y: 360, w: 100, h: 24, startX: 605, startY: 360, dx: 0, dy: -145, speed: 0.032, t: 1.8, vx: 0, vy: 0 },
+          { x: 995, y: 270, w: 105, h: 24, startX: 995, startY: 270, dx: 110, dy: -45, speed: 0.03, t: 0.7, vx: 0, vy: 0 }
+        ],
+        plates: [{ id: 'g1', x: 840, y: 270, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1370, y: -200, w: 22, h: 640, color: '#38bdf8', open: false }],
+        bounces: [], crates: [], runes: []
+      },
+      {
+        name: "Bounce Spire", diff: "Hard",
+        spawn: { x: 90, y: 510 },
+        checkpoint: { x: 560, y: 80, lit: false },
+        portal: { x: 1080, y: -160 },
+        platforms: [
+          { x: 40, y: 550, w: 240, h: 160, style: 'stone' },
+          { x: 290, y: 335, w: 150, h: 28, style: 'wood' },
+          { x: 500, y: 120, w: 190, h: 28, style: 'grass' },
+          { x: 750, y: -95, w: 170, h: 28, style: 'stone' },
+          { x: 1000, y: -95, w: 210, h: 120, style: 'grass' }
+        ],
+        bounces: [
+          { x: 195, y: 536, w: 58, h: 14 },
+          { x: 355, y: 321, w: 58, h: 14 },
+          { x: 605, y: 106, w: 58, h: 14 }
+        ],
+        plates: [{ id: 'g1', x: 800, y: -105, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 960, y: -520, w: 22, h: 640, color: '#fb7185', open: false }],
+        crates: [], moving: [], runes: []
+      },
+      {
+        name: "Gravity Abyss", diff: "Hard+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 720, y: 210, lit: false },
+        portal: { x: 1360, y: 170 },
+        platforms: [
+          { x: 40, y: 500, w: 220, h: 160, style: 'grass' },
+          { x: 320, y: 470, w: 140, h: 28, style: 'stone' },
+          { x: 520, y: 245, w: 150, h: 28, style: 'wood' },
+          { x: 680, y: 250, w: 190, h: 28, style: 'grass' },
+          { x: 930, y: 45, w: 180, h: 28, style: 'stone' },
+          { x: 1120, y: 230, w: 140, h: 28, style: 'wood' },
+          { x: 1300, y: 230, w: 200, h: 160, style: 'grass' }
+        ],
+        bounces: [
+          { x: 365, y: 456, w: 58, h: 14 }
+        ],
+        runes: [
+          { x: 785, y: 200, r: 18 },
+          { x: 1020, y: 115, r: 18 }
+        ],
+        plates: [{ id: 'g1', x: 1155, y: 220, w: 54, h: 10, color: '#c084fc', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1275, y: -190, w: 22, h: 640, color: '#c084fc', open: false }],
+        crates: [], moving: []
+      },
+      {
+        name: "The Sky Crossing", diff: "V.Hard",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 870, y: 130, lit: false },
+        portal: { x: 1600, y: -50 },
+        platforms: [
+          { x: 40, y: 500, w: 190, h: 160, style: 'grass' },
+          { x: 420, y: 270, w: 120, h: 28, style: 'stone' },
+          { x: 820, y: 170, w: 180, h: 28, style: 'wood' },
+          { x: 1290, y: 10, w: 160, h: 28, style: 'stone' },
+          { x: 1520, y: 10, w: 220, h: 140, style: 'grass' }
+        ],
+        bounces: [
+          { x: 150, y: 486, w: 56, h: 14 },
+          { x: 910, y: 156, w: 56, h: 14 }
+        ],
+        moving: [
+          { x: 585, y: 260, w: 100, h: 24, startX: 585, startY: 260, dx: 120, dy: -65, speed: 0.036, t: 0, vx: 0, vy: 0 },
+          { x: 1045, y: 140, w: 100, h: 24, startX: 1045, startY: 140, dx: 115, dy: -90, speed: 0.038, t: 1.2, vx: 0, vy: 0 }
+        ],
+        plates: [
+          { id: 'g1', x: 455, y: 260, w: 50, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g2', x: 1335, y: 0, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 785, y: -220, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g2', x: 1485, y: -380, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        crates: [], runes: []
+      },
+      {
+        name: "Summit Finale", diff: "Master",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 890, y: 20, lit: false },
+        portal: { x: 1700, y: -150 },
+        platforms: [
+          { x: 40, y: 500, w: 260, h: 160, style: 'wood' },
+          { x: 350, y: 270, w: 150, h: 28, style: 'stone' },
+          { x: 840, y: 60, w: 190, h: 28, style: 'grass' },
+          { x: 1090, y: -155, w: 160, h: 28, style: 'stone' },
+          { x: 1310, y: -90, w: 170, h: 28, style: 'wood' },
+          { x: 1590, y: -90, w: 240, h: 140, style: 'grass' }
+        ],
+        crates: [{ x: 150, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false }],
+        bounces: [
+          { x: 220, y: 486, w: 56, h: 14 },
+          { x: 940, y: 46, w: 56, h: 14 }
+        ],
+        moving: [
+          { x: 545, y: 260, w: 105, h: 24, startX: 545, startY: 260, dx: 155, dy: -135, speed: 0.036, t: 0, vx: 0, vy: 0 }
+        ],
+        plates: [
+          { id: 'g1', x: 190, y: 490, w: 52, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 1140, y: -165, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1365, y: -100, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 315, y: -100, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 1275, y: -480, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1550, y: -480, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        runes: [{ x: 1185, y: -215, r: 17 }]
+      }
+    ];
+  }
+
+  // ==================== GAME STATE ====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let levels = makeLevels();
+  let currentLevelIdx = 0;
+  let level = null;
+  let gameMode = 'solo'; // 'solo' | 'duo' | 'host' | 'join'
+  let activeChar = 'boy';
+  let running = false;
+  let screenShake = 0;
+  let cam = { x: 0, y: 0 };
+  let activeCheckpoint = { x: 110, y: 460 };
+  let checkpointLit = false;
+
+  const boy = { id: 'boy', x: 110, y: 460, w: 28, h: 38, vx: 0, vy: 0, onGround: false, coyote: 0, grav: 1, facing: 1, color: '#38bdf8', scarf: '#7dd3fc' };
+  const girl = { id: 'girl', x: 150, y: 460, w: 28, h: 38, vx: 0, vy: 0, onGround: false, coyote: 0, grav: 1, facing: 1, color: '#fb7185', scarf: '#fda4af' };
+
+  const input = { left: false, right: false, jump: false, jumpJust: false };
+  const input2 = { left: false, right: false, jump: false, jumpJust: false };
+  const remoteInput = { left: false, right: false, jump: false, jumpJust: false };
+
+  // ==================== PEERJS MULTIPLAYER (LAZY LOADED) ====================
+  let peer = null;
+  let conn = null;
+  let peerReady = false;
+  let lastSnapshotTime = 0;
+  let lastPingTime = 0;
+  let roomCode = '';
+
+  function loadPeerJS(cb) {
+    if (window.Peer) return cb(true);
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = () => cb(true);
+    s.onerror = () => cb(false);
+    document.head.appendChild(s);
+  }
+
+  function closePeer() {
+    if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+    if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    peerReady = false;
+    document.getElementById('pingBadge').classList.add('hidden');
+  }
+
+  function openLobby(mode) {
+    gameMode = mode;
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('lobbyScreen').classList.remove('hidden');
+    document.getElementById('btnStartOnline').classList.add('hidden');
+    document.getElementById('hostPanel').classList.toggle('hidden', mode !== 'host');
+    document.getElementById('joinPanel').classList.toggle('hidden', mode !== 'join');
+    document.getElementById('lobbyTitle').textContent = mode === 'host' ? 'Host Online Room' : 'Join Online Room';
+    document.getElementById('lobbyStatus').textContent = 'Loading networking...';
+
+    closePeer();
+    loadPeerJS((ok) => {
+      if (!ok) {
+        document.getElementById('lobbyStatus').textContent = 'Offline or blocked. You can still play Solo or Local Duo!';
+        return;
+      }
+      if (mode === 'host') {
+        roomCode = String(Math.floor(1000 + Math.random() * 9000));
+        document.getElementById('roomCodeDisplay').textContent = roomCode;
+        document.getElementById('lobbyStatus').textContent = 'Creating room ' + roomCode + '...';
+        peer = new window.Peer('duosync-host-' + roomCode);
+        peer.on('open', () => {
+          document.getElementById('lobbyStatus').textContent = 'Waiting for partner to join with code ' + roomCode + '...';
+        });
+        peer.on('connection', (c) => {
+          conn = c;
+          setupConnHandlers(true);
+        });
+        peer.on('error', (err) => {
+          document.getElementById('lobbyStatus').textContent = 'Network error: ' + (err.type || 'retry');
+        });
+      } else {
+        document.getElementById('lobbyStatus').textContent = 'Enter the 4-digit room code from Host.';
+      }
+    });
+  }
+
+  function connectToHost() {
+    const code = document.getElementById('joinCodeInput').value.trim();
+    if (code.length !== 4) {
+      document.getElementById('lobbyStatus').textContent = 'Please enter a valid 4-digit code.';
+      return;
+    }
+    if (!window.Peer) {
+      document.getElementById('lobbyStatus').textContent = 'Networking not loaded yet.';
+      return;
+    }
+    document.getElementById('lobbyStatus').textContent = 'Connecting to room ' + code + '...';
+    if (peer) try { peer.destroy(); } catch (e) {}
+    peer = new window.Peer();
+    peer.on('open', () => {
+      conn = peer.connect('duosync-host-' + code, { reliable: false });
+      setupConnHandlers(false);
+    });
+    peer.on('error', () => {
+      document.getElementById('lobbyStatus').textContent = 'Could not reach room ' + code + '. Check code & retry.';
+    });
+  }
+
+  function setupConnHandlers(isHost) {
+    conn.on('open', () => {
+      peerReady = true;
+      document.getElementById('pingBadge').classList.remove('hidden');
+      document.getElementById('lobbyStatus').textContent = isHost ? 'Partner connected! Ready to start.' : 'Connected! Waiting for Host to start...';
+      if (isHost) document.getElementById('btnStartOnline').classList.remove('hidden');
+    });
+    conn.on('data', (data) => {
+      if (!data || !data.t) return;
+      if (data.t === 'ping') {
+        conn.send({ t: 'pong', ts: data.ts });
+      } else if (data.t === 'pong') {
+        const rtt = Math.max(1, Math.round(performance.now() - data.ts));
+        document.getElementById('pingBadge').textContent = rtt + ' ms';
+      } else if (data.t === 'start') {
+        currentLevelIdx = data.lvl || 0;
+        startLevel(currentLevelIdx, true);
+      } else if (data.t === 'input' && isHost) {
+        remoteInput.left = !!data.l;
+        remoteInput.right = !!data.r;
+        if (data.jj) remoteInput.jumpJust = true;
+        remoteInput.jump = !!data.j;
+      } else if (data.t === 'state' && !isHost) {
+        applySnapshot(data);
+      }
+    });
+    conn.on('close', () => {
+      peerReady = false;
+      showToast('Partner disconnected');
+      document.getElementById('pingBadge').classList.add('hidden');
+    });
+  }
+
+  function sendSnapshot() {
+    if (!peerReady || !conn || gameMode !== 'host') return;
+    const now = performance.now();
+    if (now - lastSnapshotTime < 33) return;
+    lastSnapshotTime = now;
+    conn.send({
+      t: 'state',
+      b: [Math.round(boy.x), Math.round(boy.y), boy.facing, boy.grav],
+      g: [Math.round(girl.x), Math.round(girl.y), girl.facing, girl.grav],
+      p: level.plates.map(p => p.pressed ? 1 : 0),
+      gt: level.gates.map(g => g.open ? 1 : 0),
+      c: level.crates.map(c => [Math.round(c.x), Math.round(c.y)]),
+      m: level.moving.map(m => [Math.round(m.x), Math.round(m.y)]),
+      lit: checkpointLit ? 1 : 0
+    });
+    if (now - lastPingTime > 1500) {
+      lastPingTime = now;
+      conn.send({ t: 'ping', ts: now });
+    }
+  }
+
+  function applySnapshot(s) {
+    if (!level) return;
+    boy.x = s.b[0]; boy.y = s.b[1]; boy.facing = s.b[2]; boy.grav = s.b[3];
+    girl.x = s.g[0]; girl.y = s.g[1]; girl.facing = s.g[2]; girl.grav = s.g[3];
+    s.p.forEach((v, i) => { if (level.plates[i]) level.plates[i].pressed = !!v; });
+    s.gt.forEach((v, i) => { if (level.gates[i]) level.gates[i].open = !!v; });
+    s.c.forEach((v, i) => { if (level.crates[i]) { level.crates[i].x = v[0]; level.crates[i].y = v[1]; } });
+    s.m.forEach((v, i) => { if (level.moving[i]) { level.moving[i].x = v[0]; level.moving[i].y = v[1]; } });
+    checkpointLit = !!s.lit;
+    level.checkpoint.lit = checkpointLit;
+  }
+
+  // ==================== LEVEL LOAD & RESPAWN ====================
+  function startLevel(idx, fromNetwork = false) {
+    currentLevelIdx = Math.max(0, Math.min(levels.length - 1, idx));
+    levels = makeLevels();
+    level = levels[currentLevelIdx];
+
+    // Proper checkpoint initialization: ALWAYS start at spawn, never unlit lantern
+    checkpointLit = false;
+    level.checkpoint.lit = false;
+    activeCheckpoint = { x: level.spawn.x, y: level.spawn.y };
+
+    spawnPlayersAt(activeCheckpoint.x, activeCheckpoint.y);
+    particles = [];
+    cam.x = boy.x;
+    cam.y = boy.y;
+
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('lobbyScreen').classList.add('hidden');
+    document.getElementById('winScreen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('touchControls').classList.remove('hidden');
+    updateHud();
+
+    running = true;
+    if (gameMode === 'host' && peerReady && conn && !fromNetwork) {
+      conn.send({ t: 'start', lvl: currentLevelIdx });
+    }
+  }
+
+  function spawnPlayersAt(x, y) {
+    boy.x = x; boy.y = y - boy.h;
+    boy.vx = 0; boy.vy = 0; boy.grav = 1; boy.onGround = false; boy.coyote = 0;
+    girl.x = x + 38; girl.y = y - girl.h;
+    girl.vx = 0; girl.vy = 0; girl.grav = 1; girl.onGround = false; girl.coyote = 0;
+  }
+
+  function respawnTogether(fell = false) {
+    if (fell) {
+      sfxSnap();
+      screenShake = 12;
+      spawnSparks(boy.x + 14, boy.y + 19, '#fb7185', 14);
+      spawnSparks(girl.x + 14, girl.y + 19, '#fde047', 14);
+      showToast(checkpointLit ? '💔 Fell together! Back to Lantern' : '💔 Fell together! Back to Start');
+    } else {
+      showToast(checkpointLit ? '🏮 Back to Lantern Checkpoint' : '↺ Back to Start');
+    }
+    spawnPlayersAt(activeCheckpoint.x, activeCheckpoint.y);
+  }
+
+  function updateHud() {
+    document.getElementById('hudTitle').textContent = `Lv ${currentLevelIdx + 1}: ${level.name}`;
+    const modeLabel = gameMode === 'solo' ? 'Solo' : gameMode === 'duo' ? 'Duo' : gameMode === 'host' ? 'Host' : 'Guest';
+    document.getElementById('btnMode').textContent = modeLabel;
+    const isBoy = activeChar === 'boy';
+    document.getElementById('btnChar').textContent = isBoy ? '● Boy' : '● Girl';
+    document.getElementById('btnChar').style.color = isBoy ? '#7dd3fc' : '#fda4af';
+    document.getElementById('btnSwap').style.display = gameMode === 'solo' ? 'flex' : 'none';
+  }
+
+  // ==================== PHYSICS & UPDATE ====================
+  function getSolids() {
+    const arr = [...level.platforms, ...level.moving];
+    for (const g of level.gates) {
+      if (!g.open) arr.push(g);
+    }
+    return arr;
+  }
+
+  function moveAndCollide(ent, solids, isCrate = false) {
+    ent.x += ent.vx;
+    for (const s of solids) {
+      if (rectOverlap(ent, s)) {
+        if (ent.vx > 0) ent.x = s.x - ent.w;
+        else if (ent.vx < 0) ent.x = s.x + s.w;
+        ent.vx = 0;
+      }
+    }
+    ent.y += ent.vy;
+    ent.onGround = false;
+    for (const s of solids) {
+      if (rectOverlap(ent, s)) {
+        const g = isCrate ? 1 : ent.grav;
+        if (g > 0 && ent.vy >= 0) {
+          ent.y = s.y - ent.h;
+          ent.vy = 0;
+          ent.onGround = true;
+          if (!isCrate) ent.coyote = 0.12;
+        } else if (g > 0 && ent.vy < 0) {
+          ent.y = s.y + s.h;
+          ent.vy = 0;
+        } else if (g < 0 && ent.vy <= 0) {
+          ent.y = s.y + s.h;
+          ent.vy = 0;
+          ent.onGround = true;
+          if (!isCrate) ent.coyote = 0.12;
+        } else if (g < 0 && ent.vy > 0) {
+          ent.y = s.y - ent.h;
+          ent.vy = 0;
+        }
+      }
+    }
+  }
+
+  function applyTether() {
+    const ax = boy.x + boy.w / 2, ay = boy.y + boy.h / 2;
+    const bx = girl.x + girl.w / 2, by = girl.y + girl.h / 2;
+    const dx = bx - ax, dy = by - ay;
+    const dist = Math.hypot(dx, dy);
+    if (dist > MAX_TETHER) {
+      const over = dist - MAX_TETHER;
+      const nx = dx / dist, ny = dy / dist;
+      const pull = over * 0.5;
+      boy.x += nx * pull; boy.y += ny * pull;
+      girl.x -= nx * pull; girl.y -= ny * pull;
+      boy.vx += nx * over * 0.04; boy.vy += ny * over * 0.04;
+      girl.vx -= nx * over * 0.04; girl.vy -= ny * over * 0.04;
+    }
+  }
+
+  function update(dt) {
+    if (!running || !level) return;
+
+    // Guest sends inputs and renders host snapshots
+    if (gameMode === 'join') {
+      if (peerReady && conn) {
+        conn.send({ t: 'input', l: input.left ? 1 : 0, r: input.right ? 1 : 0, j: input.jump ? 1 : 0, jj: input.jumpJust ? 1 : 0 });
+      }
+      input.jumpJust = false;
+      updateParticles(dt);
+      return;
+    }
+
+    // Moving platforms
+    for (const m of level.moving) {
+      const prevX = m.x, prevY = m.y;
+      m.t += m.speed;
+      const wave = (Math.sin(m.t) + 1) / 2;
+      m.x = m.startX + m.dx * wave;
+      m.y = m.startY + m.dy * wave;
+      m.vx = m.x - prevX;
+      m.vy = m.y - prevY;
+    }
+
+    // Determine controls per player
+    const bCtrl = (gameMode === 'solo')
+      ? (activeChar === 'boy' ? input : { left: false, right: false, jump: false, jumpJust: false })
+      : input;
+    const gCtrl = (gameMode === 'solo')
+      ? (activeChar === 'girl' ? input : { left: false, right: false, jump: false, jumpJust: false })
+      : (gameMode === 'host' ? remoteInput : input2);
+
+    const solids = getSolids();
+
+    const stepPlayer = (p, other, ctrl) => {
+      const dir = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
+      p.vx = dir * MOVE_SPEED;
+      if (dir !== 0) p.facing = dir;
+
+      if (p.coyote > 0) p.coyote -= dt;
+      // Block jump if partner is standing on head
+      const partnerOnHead = isStandingOn(other, p);
+      if (ctrl.jumpJust && (p.onGround || p.coyote > 0) && !partnerOnHead) {
+        p.vy = JUMP_VEL * p.grav;
+        p.onGround = false;
+        p.coyote = 0;
+        spawnDust(p.x + p.w / 2, p.grav > 0 ? p.y + p.h : p.y, '#e2e8f0', 6);
+        sfxJump();
+      }
+      ctrl.jumpJust = false;
+
+      p.vy += GRAVITY * p.grav;
+      if (p.vy > 19) p.vy = 19;
+      if (p.vy < -22) p.vy = -22;
+
+      moveAndCollide(p, solids, false);
+
+      // Carry with moving platform
+      for (const m of level.moving) {
+        if (isStandingOn(p, m)) {
+          p.x += m.vx; p.y += m.vy;
+        }
+      }
+
+      // Crate push & solid collide
+      for (const c of level.crates) {
+        if (rectOverlap(p, c)) {
+          const overlapBottom = (p.y + p.h) - c.y;
+          if (overlapBottom > 0 && overlapBottom < 14 && p.vy >= 0) {
+            p.y = c.y - p.h; p.vy = 0; p.onGround = true; p.coyote = 0.12;
+          } else if (p.x + p.w / 2 < c.x + c.w / 2) {
+            c.x = p.x + p.w; c.vx = Math.max(c.vx, 2.5);
+          } else {
+            c.x = p.x - c.w; c.vx = Math.min(c.vx, -2.5);
+          }
+        }
+      }
+
+      // Bounce pads
+      for (const b of level.bounces) {
+        if (rectOverlap(p, b)) {
+          p.vy = BOUNCE_VEL;
+          p.grav = 1;
+          p.onGround = false;
+          spawnSparks(b.x + b.w / 2, b.y, '#34d399', 10);
+          sfxBounce();
+        }
+      }
+
+      // Gravity runes
+      for (const r of level.runes) {
+        if (Math.hypot((p.x + p.w / 2) - r.x, (p.y + p.h / 2) - r.y) < r.r + 16) {
+          if (!r._cool || r._cool <= 0) {
+            p.grav *= -1;
+            p.vy = 0;
+            r._cool = 0.7;
+            spawnSparks(r.x, r.y, '#c084fc', 12);
+          }
+        }
+      }
+    };
+
+    stepPlayer(boy, girl, bCtrl);
+    stepPlayer(girl, boy, gCtrl);
+
+    // Cool down runes
+    for (const r of level.runes) { if (r._cool > 0) r._cool -= dt; }
+
+    // Solid head-stacking between players
+    if (rectOverlap(boy, girl)) {
+      const bFoot = boy.y + boy.h - girl.y;
+      const gFoot = girl.y + girl.h - boy.y;
+      if (bFoot > 0 && bFoot < 16 && boy.vy >= 0) {
+        boy.y = girl.y - boy.h; boy.vy = 0; boy.onGround = true; boy.coyote = 0.12;
+      } else if (gFoot > 0 && gFoot < 16 && girl.vy >= 0) {
+        girl.y = boy.y - girl.h; girl.vy = 0; girl.onGround = true; girl.coyote = 0.12;
+      }
+    }
+
+    // Crates physics
+    for (const c of level.crates) {
+      c.vy += GRAVITY;
+      if (c.vy > 14) c.vy = 14;
+      c.vx *= 0.8;
+      moveAndCollide(c, solids, true);
+    }
+
+    // Tether constraint
+    applyTether();
+
+    // Permanent latching pressure plates
+    for (const pl of level.plates) {
+      const hit = rectOverlap(boy, pl) || rectOverlap(girl, pl) || level.crates.some(c => rectOverlap(c, pl));
+      if (hit && !pl.pressed) {
+        pl.pressed = true;
+        spawnSparks(pl.x + pl.w / 2, pl.y, '#34d399', 16);
+        sfxLatch();
+        for (const g of level.gates) {
+          if (g.id === pl.id) g.open = true;
+        }
+      }
+    }
+
+    // Lantern checkpoint activation
+    const cp = level.checkpoint;
+    if (!checkpointLit) {
+      const nearBoy = Math.hypot((boy.x + 14) - cp.x, (boy.y + 19) - cp.y) < 38;
+      const nearGirl = Math.hypot((girl.x + 14) - cp.x, (girl.y + 19) - cp.y) < 38;
+      if (nearBoy || nearGirl) {
+        checkpointLit = true;
+        cp.lit = true;
+        activeCheckpoint = { x: cp.x - 16, y: cp.y + 20 };
+        spawnSparks(cp.x, cp.y, '#fde047', 18);
+        sfxLantern();
+        showToast('🏮 Lantern Checkpoint Lit!');
+      }
+    }
+
+    // Simple fall rule: if EITHER falls, BOTH respawn at activeCheckpoint
+    if (boy.y > FALL_LIMIT || girl.y > FALL_LIMIT || boy.y < -650 || girl.y < -650) {
+      respawnTogether(true);
+    }
+
+    // Portal win check
+    const pt = level.portal;
+    const bWin = Math.hypot((boy.x + 14) - pt.x, (boy.y + 19) - pt.y) < 42;
+    const gWin = Math.hypot((girl.x + 14) - pt.x, (girl.y + 19) - pt.y) < 42;
+    if (bWin && gWin) {
+      running = false;
+      sfxWin();
+      spawnConfetti(pt.x, pt.y, 50);
+      const isLast = currentLevelIdx === levels.length - 1;
+      document.getElementById('winTitle').textContent = isLast ? '🏆 You Beat All 10 Levels!' : `Level ${currentLevelIdx + 1} Cleared!`;
+      document.getElementById('winSub').textContent = isLast ? 'Amazing teamwork, DuoSync Champions!' : 'Both reached the Heart Portal together!';
+      document.getElementById('btnNextLevel').style.display = isLast ? 'none' : 'block';
+      document.getElementById('winScreen').classList.remove('hidden');
+    }
+
+    updateParticles(dt);
+    sendSnapshot();
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (screenShake > 0) screenShake *= 0.85;
+    if (screenShake < 0.3) screenShake = 0;
+  }
+
+  // ==================== RENDER ====================
+  function render() {
+    const w = canvas.width = window.innerWidth;
+    const h = canvas.height = window.innerHeight;
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#2e1065');
+    sky.addColorStop(0.55, '#6b21a8');
+    sky.addColorStop(0.82, '#be123c');
+    sky.addColorStop(1, '#78350f');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Moon
+    ctx.save();
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.92)';
+    ctx.shadowColor = '#fef08a';
+    ctx.shadowBlur = 40;
+    ctx.beginPath(); ctx.arc(w * 0.72, h * 0.24, Math.min(w, h) * 0.085, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Soft clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 290 - cam.x * 0.08) % (w + 260) + (w + 260)) % (w + 260) - 130;
+      const cy = h * (0.18 + i * 0.09);
+      ctx.beginPath(); ctx.roundRect(cx, cy, 180 + i * 20, 34, 17); ctx.fill();
+    }
+
+    if (!level) return;
+
+    // Centered vertical camera framing (~46% down the screen)
+    const targetX = (boy.x + girl.x) / 2 + 14;
+    const targetY = (boy.y + girl.y) / 2 + 19;
+    cam.x += (targetX - cam.x) * 0.1;
+    cam.y += (targetY - cam.y) * 0.1;
+
+    ctx.save();
+    const sx = (Math.random() - 0.5) * screenShake;
+    const sy = (Math.random() - 0.5) * screenShake;
+    ctx.translate(w * 0.5 - cam.x + sx, h * 0.46 - cam.y + sy);
+
+    // Platforms & moving
+    const drawPlat = (p, isMoving = false) => {
+      ctx.fillStyle = isMoving ? '#334155' : (p.style === 'wood' ? '#78350f' : '#1e1b3a');
+      ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, 8); ctx.fill();
+      ctx.fillStyle = isMoving ? '#38bdf8' : (p.style === 'grass' ? '#34d399' : p.style === 'wood' ? '#d97706' : '#64748b');
+      ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, 8, 4); ctx.fill();
+    };
+    level.platforms.forEach(p => drawPlat(p, false));
+    level.moving.forEach(m => drawPlat(m, true));
+
+    // Bounce pads
+    for (const b of level.bounces) {
+      ctx.fillStyle = '#059669';
+      ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 5); ctx.fill();
+      ctx.fillStyle = '#6ee7b7';
+      ctx.beginPath(); ctx.roundRect(b.x + 6, b.y + 2, b.w - 12, 4, 2); ctx.fill();
+    }
+
+    // Gravity runes
+    for (const r of level.runes) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(192, 132, 252, 0.25)';
+      ctx.strokeStyle = '#d8b4fe'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f5d0fe'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⇅', r.x, r.y + 5);
+      ctx.restore();
+    }
+
+    // Sealed gates (640px tall)
+    for (const g of level.gates) {
+      if (g.open) continue;
+      ctx.save();
+      ctx.fillStyle = g.color + '44';
+      ctx.strokeStyle = g.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(g.x, g.y, g.w, g.h, 4); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Latching pressure plates
+    for (const pl of level.plates) {
+      const h2 = pl.pressed ? 5 : pl.h;
+      const y2 = pl.pressed ? pl.y + 5 : pl.y;
+      ctx.fillStyle = pl.pressed ? '#34d399' : pl.color;
+      ctx.beginPath(); ctx.roundRect(pl.x, y2, pl.w, h2, 4); ctx.fill();
+    }
+
+    // Crates
+    for (const c of level.crates) {
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 6); ctx.fill(); ctx.stroke();
+    }
+
+    // Lantern checkpoint
+    const cp = level.checkpoint;
+    ctx.save();
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cp.x - 3, cp.y - 10, 6, 48);
+    ctx.fillStyle = cp.lit ? '#fde047' : '#64748b';
+    if (cp.lit) { ctx.shadowColor = '#fde047'; ctx.shadowBlur = 18; }
+    ctx.beginPath(); ctx.arc(cp.x, cp.y - 10, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Heart Portal
+    const pt = level.portal;
+    ctx.save();
+    const pulse = 1 + Math.sin(performance.now() * 0.005) * 0.08;
+    ctx.translate(pt.x, pt.y); ctx.scale(pulse, pulse);
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.25)';
+    ctx.strokeStyle = '#fda4af'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('❤', 0, 9);
+    ctx.restore();
+
+    // Golden silk tether
+    ctx.save();
+    const ax = boy.x + boy.w / 2, ay = boy.y + boy.h / 2;
+    const bx = girl.x + girl.w / 2, by = girl.y + girl.h / 2;
+    const dist = Math.hypot(bx - ax, by - ay);
+    const taut = dist / MAX_TETHER;
+    ctx.strokeStyle = taut > 0.85 ? '#fb7185' : '#fde047';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + Math.max(0, (1 - taut) * 32), bx, by);
+    ctx.stroke();
+    ctx.restore();
+
+    // Characters
+    const drawChar = (p, isActive) => {
+      ctx.save();
+      // Scarf tail
+      ctx.fillStyle = p.scarf;
+      ctx.beginPath(); ctx.roundRect(p.facing > 0 ? p.x - 10 : p.x + p.w - 2, p.y + 16, 12, 6, 3); ctx.fill();
+      // Body
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.roundRect(p.x, p.y + 12, p.w, p.h - 12, 8); ctx.fill();
+      // Head
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + 10, 11, 0, Math.PI * 2); ctx.fill();
+      // Hair cap
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + 7, 11, Math.PI, 0); ctx.fill();
+      // Eye
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(p.x + p.w / 2 + p.facing * 4, p.y + 10, 2, 0, Math.PI * 2); ctx.fill();
+      // Active pointer triangle
+      if (isActive && gameMode === 'solo') {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w / 2, p.y - 10);
+        ctx.lineTo(p.x + p.w / 2 - 5, p.y - 18);
+        ctx.lineTo(p.x + p.w / 2 + 5, p.y - 18);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    };
+    drawChar(boy, activeChar === 'boy');
+    drawChar(girl, activeChar === 'girl');
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // ==================== LOOP ====================
+  let lastTime = performance.now();
+  function loop(now) {
+    try {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+    } catch (e) {
+      console.error('DuoSync loop error:', e);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ==================== UI & CONTROLS ====================
+  const grid = document.getElementById('levelGrid');
+  levels.forEach((lv, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'lvl-btn' + (i === 0 ? ' selected' : '');
+    btn.innerHTML = `${i + 1}<span>${lv.diff}</span>`;
+    btn.onclick = () => {
+      currentLevelIdx = i;
+      grid.querySelectorAll('.lvl-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    };
+    grid.appendChild(btn);
+  });
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.onclick = () => {
+      gameMode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    };
+  });
+
+  document.getElementById('btnStart').onclick = () => {
+    ensureAudio();
+    if (gameMode === 'host' || gameMode === 'join') openLobby(gameMode);
+    else startLevel(currentLevelIdx);
+  };
+  document.getElementById('btnConnectRoom').onclick = connectToHost;
+  document.getElementById('btnCopyCode').onclick = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(roomCode).catch(() => {});
+    showToast('Room code ' + roomCode + ' copied!');
+  };
+  document.getElementById('btnStartOnline').onclick = () => startLevel(currentLevelIdx);
+  document.getElementById('btnCancelLobby').onclick = () => {
+    closePeer();
+    document.getElementById('lobbyScreen').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+  };
+
+  document.getElementById('btnMenu').onclick = () => {
+    running = false;
+    closePeer();
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touchControls').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+  };
+  document.getElementById('btnMode').onclick = () => {
+    if (gameMode === 'solo') gameMode = 'duo';
+    else if (gameMode === 'duo') gameMode = 'solo';
+    updateHud();
+  };
+  document.getElementById('btnChar').onclick = () => {
+    activeChar = activeChar === 'boy' ? 'girl' : 'boy';
+    updateHud();
+  };
+  document.getElementById('btnLantern').onclick = () => respawnTogether(false);
+  document.getElementById('btnSound').onclick = () => {
+    soundOn = !soundOn;
+    document.getElementById('btnSound').textContent = soundOn ? '🔊' : '🔇';
+  };
+
+  document.getElementById('btnNextLevel').onclick = () => startLevel(currentLevelIdx + 1);
+  document.getElementById('btnReplayLevel').onclick = () => startLevel(currentLevelIdx);
+  document.getElementById('btnWinMenu').onclick = () => {
+    document.getElementById('winScreen').classList.add('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touchControls').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+  };
+
+  // Touch buttons
+  function bindHold(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    const down = (e) => { e.preventDefault(); ensureAudio(); el.classList.add('active'); onDown(); };
+    const up = (e) => { e.preventDefault(); el.classList.remove('active'); onUp(); };
+    el.addEventListener('pointerdown', down, { passive: false });
+    el.addEventListener('pointerup', up, { passive: false });
+    el.addEventListener('pointercancel', up, { passive: false });
+    el.addEventListener('pointerleave', up, { passive: false });
+  }
+  bindHold('btnLeft', () => { input.left = true; }, () => { input.left = false; });
+  bindHold('btnRight', () => { input.right = true; }, () => { input.right = false; });
+  bindHold('btnJump', () => { if (!input.jump) input.jumpJust = true; input.jump = true; }, () => { input.jump = false; });
+  document.getElementById('btnSwap').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    activeChar = activeChar === 'boy' ? 'girl' : 'boy';
+    updateHud();
+  }, { passive: false });
+
+  // Keyboard
+  window.addEventListener('keydown', (e) => {
+    ensureAudio();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if ((e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') && !input.jump) { input.jump = true; input.jumpJust = true; }
+    if (e.code === 'Tab' || e.code === 'KeyQ') { e.preventDefault(); activeChar = activeChar === 'boy' ? 'girl' : 'boy'; updateHud(); }
+    if (e.code === 'KeyR' && running) respawnTogether(false);
+    // Player 2 (Local Duo)
+    if (e.code === 'KeyJ') input2.left = true;
+    if (e.code === 'KeyL') input2.right = true;
+    if (e.code === 'KeyI' && !input2.jump) { input2.jump = true; input2.jumpJust = true; }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') input.jump = false;
+    if (e.code === 'KeyJ') input2.left = false;
+    if (e.code === 'KeyL') input2.right = false;
+    if (e.code === 'KeyI') input2.jump = false;
+  });
+})();
+</script>
+</body>
+</html>
