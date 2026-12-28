@@ -139,6 +139,7 @@
   }
   .lvl-grid {
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 14px;
+    max-height: 220px; overflow-y: auto; padding-right: 4px;
   }
   .lvl-btn {
     border: 1.5px solid rgba(255,255,255,0.14);
@@ -227,7 +228,7 @@
 <div id="startScreen" class="overlay">
   <div class="card">
     <div class="logo">DuoSync</div>
-    <div class="subtitle">10-Level Co-op Tether Platformer</div>
+    <div class="subtitle">30-Level Co-op Tether Platformer</div>
 
     <div class="section-label">Choose Mode</div>
     <div class="mode-grid">
@@ -237,7 +238,7 @@
       <button class="mode-btn" data-mode="join">🔗 Online Join</button>
     </div>
 
-    <div class="section-label">Select Level (1–10)</div>
+    <div class="section-label">Select Level (1–30)</div>
     <div class="lvl-grid" id="levelGrid"></div>
 
     <button class="primary-btn" id="btnStart">Start Adventure</button>
@@ -619,6 +620,530 @@
           { id: 'g3', x: 1550, y: -480, w: 22, h: 640, color: '#fb7185', open: false }
         ],
         runes: [{ x: 1185, y: -215, r: 17 }]
+      },
+      // ==================== LEVELS 11-30 (HARDER EXPANSION) ====================
+      {
+        name: "Iron Tether", diff: "Hard+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 820, y: 200, lit: false },
+        portal: { x: 1580, y: 120 },
+        platforms: [
+          { x: 40, y: 500, w: 200, h: 160, style: 'stone' },
+          { x: 300, y: 440, w: 120, h: 28, style: 'wood' },
+          { x: 540, y: 225, w: 130, h: 28, style: 'stone' },
+          { x: 750, y: 240, w: 190, h: 28, style: 'grass' },
+          { x: 1180, y: 180, w: 160, h: 28, style: 'stone' },
+          { x: 1490, y: 180, w: 210, h: 160, style: 'grass' }
+        ],
+        bounces: [{ x: 335, y: 426, w: 56, h: 14 }, { x: 860, y: 226, w: 56, h: 14 }],
+        moving: [{ x: 980, y: 310, w: 100, h: 24, startX: 980, startY: 310, dx: 120, dy: -115, speed: 0.038, t: 0, vx: 0, vy: 0 }],
+        plates: [
+          { id: 'g1', x: 575, y: 215, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g2', x: 1225, y: 170, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 715, y: -180, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g2', x: 1445, y: -240, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        crates: [], runes: []
+      },
+      {
+        name: "Crate Climb", diff: "Hard+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 860, y: 230, lit: false },
+        portal: { x: 1620, y: 150 },
+        platforms: [
+          { x: 40, y: 500, w: 300, h: 160, style: 'wood' },
+          { x: 400, y: 420, w: 220, h: 28, style: 'stone' },
+          { x: 760, y: 270, w: 240, h: 28, style: 'grass' },
+          { x: 1120, y: 210, w: 240, h: 28, style: 'wood' },
+          { x: 1500, y: 210, w: 230, h: 160, style: 'grass' }
+        ],
+        crates: [
+          { x: 190, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 450, y: 380, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 1170, y: 170, w: 40, h: 40, vx: 0, vy: 0, onGround: false }
+        ],
+        bounces: [{ x: 545, y: 406, w: 56, h: 14 }],
+        moving: [{ x: 1020, y: 260, w: 80, h: 24, startX: 1020, startY: 260, dx: 0, dy: -90, speed: 0.036, t: 0.5, vx: 0, vy: 0 }],
+        plates: [
+          { id: 'g1', x: 255, y: 490, w: 54, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 890, y: 260, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1275, y: 200, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 360, y: -120, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 1090, y: -220, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1455, y: -220, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        runes: []
+      },
+      {
+        name: "Sky Pendulums", diff: "Expert",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 910, y: 170, lit: false },
+        portal: { x: 1680, y: 40 },
+        platforms: [
+          { x: 40, y: 500, w: 190, h: 160, style: 'grass' },
+          { x: 850, y: 210, w: 170, h: 28, style: 'wood' },
+          { x: 1580, y: 100, w: 210, h: 160, style: 'grass' }
+        ],
+        moving: [
+          { x: 270, y: 470, w: 95, h: 24, startX: 270, startY: 470, dx: 180, dy: -90, speed: 0.04, t: 0, vx: 0, vy: 0 },
+          { x: 560, y: 360, w: 95, h: 24, startX: 560, startY: 360, dx: 170, dy: -110, speed: 0.042, t: 1.4, vx: 0, vy: 0 },
+          { x: 1070, y: 230, w: 95, h: 24, startX: 1070, startY: 230, dx: 150, dy: -90, speed: 0.044, t: 0.8, vx: 0, vy: 0 },
+          { x: 1320, y: 170, w: 95, h: 24, startX: 1320, startY: 170, dx: 150, dy: -70, speed: 0.045, t: 2.1, vx: 0, vy: 0 }
+        ],
+        bounces: [{ x: 955, y: 196, w: 54, h: 14 }],
+        plates: [{ id: 'g1', x: 890, y: 200, w: 52, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1540, y: -320, w: 22, h: 640, color: '#38bdf8', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Mirror Runes", diff: "Expert",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 780, y: 210, lit: false },
+        portal: { x: 1620, y: 120 },
+        platforms: [
+          { x: 40, y: 500, w: 210, h: 160, style: 'stone' },
+          { x: 310, y: 430, w: 150, h: 28, style: 'wood' },
+          { x: 520, y: 215, w: 160, h: 28, style: 'grass' },
+          { x: 720, y: 250, w: 180, h: 28, style: 'stone' },
+          { x: 980, y: 50, w: 190, h: 28, style: 'wood' },
+          { x: 1240, y: 210, w: 180, h: 28, style: 'stone' },
+          { x: 1520, y: 180, w: 210, h: 160, style: 'grass' }
+        ],
+        bounces: [{ x: 360, y: 416, w: 56, h: 14 }],
+        runes: [
+          { x: 825, y: 200, r: 17 },
+          { x: 1080, y: 110, r: 17 },
+          { x: 1330, y: 155, r: 17 }
+        ],
+        plates: [{ id: 'g1', x: 1275, y: 200, w: 54, h: 10, color: '#c084fc', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1480, y: -240, w: 22, h: 640, color: '#c084fc', open: false }],
+        crates: [], moving: []
+      },
+      {
+        name: "Vertical Shaft", diff: "Expert",
+        spawn: { x: 100, y: 520 },
+        checkpoint: { x: 560, y: 50, lit: false },
+        portal: { x: 1180, y: -390 },
+        platforms: [
+          { x: 40, y: 560, w: 230, h: 140, style: 'stone' },
+          { x: 260, y: 345, w: 140, h: 28, style: 'wood' },
+          { x: 490, y: 90, w: 180, h: 28, style: 'grass' },
+          { x: 740, y: -125, w: 150, h: 28, style: 'stone' },
+          { x: 1020, y: -330, w: 260, h: 140, style: 'grass' }
+        ],
+        bounces: [
+          { x: 195, y: 546, w: 56, h: 14 },
+          { x: 325, y: 331, w: 56, h: 14 },
+          { x: 590, y: 76, w: 56, h: 14 },
+          { x: 810, y: -139, w: 56, h: 14 }
+        ],
+        moving: [{ x: 410, y: 230, w: 80, h: 24, startX: 410, startY: 230, dx: 0, dy: -110, speed: 0.04, t: 0, vx: 0, vy: 0 }],
+        plates: [{ id: 'g1', x: 760, y: -135, w: 50, h: 10, color: '#fb7185', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 980, y: -760, w: 22, h: 640, color: '#fb7185', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Three-Gate Keep", diff: "Expert+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 890, y: 230, lit: false },
+        portal: { x: 1750, y: 120 },
+        platforms: [
+          { x: 40, y: 500, w: 260, h: 160, style: 'stone' },
+          { x: 350, y: 440, w: 240, h: 28, style: 'wood' },
+          { x: 820, y: 270, w: 220, h: 28, style: 'grass' },
+          { x: 1180, y: 200, w: 220, h: 28, style: 'stone' },
+          { x: 1640, y: 180, w: 230, h: 160, style: 'grass' }
+        ],
+        crates: [
+          { x: 160, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 420, y: 400, w: 40, h: 40, vx: 0, vy: 0, onGround: false }
+        ],
+        moving: [
+          { x: 640, y: 390, w: 100, h: 24, startX: 640, startY: 390, dx: 0, dy: -130, speed: 0.042, t: 0, vx: 0, vy: 0 },
+          { x: 1440, y: 230, w: 100, h: 24, startX: 1440, startY: 230, dx: 110, dy: -60, speed: 0.042, t: 1.1, vx: 0, vy: 0 }
+        ],
+        plates: [
+          { id: 'g1', x: 225, y: 490, w: 54, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 505, y: 430, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1295, y: 190, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 315, y: -120, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 785, y: -160, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1600, y: -240, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        bounces: [], runes: []
+      },
+      {
+        name: "Leap of Faith", diff: "Expert+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 940, y: 150, lit: false },
+        portal: { x: 1760, y: -40 },
+        platforms: [
+          { x: 40, y: 500, w: 180, h: 160, style: 'grass' },
+          { x: 340, y: 310, w: 110, h: 28, style: 'stone' },
+          { x: 600, y: 130, w: 110, h: 28, style: 'wood' },
+          { x: 880, y: 190, w: 180, h: 28, style: 'grass' },
+          { x: 1220, y: 20, w: 130, h: 28, style: 'stone' },
+          { x: 1660, y: 20, w: 220, h: 160, style: 'grass' }
+        ],
+        bounces: [
+          { x: 145, y: 486, w: 54, h: 14 },
+          { x: 370, y: 296, w: 54, h: 14 },
+          { x: 985, y: 176, w: 54, h: 14 }
+        ],
+        moving: [{ x: 1400, y: 100, w: 95, h: 24, startX: 1400, startY: 100, dx: 140, dy: -85, speed: 0.044, t: 0.5, vx: 0, vy: 0 }],
+        plates: [{ id: 'g1', x: 630, y: 120, w: 50, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1620, y: -380, w: 22, h: 640, color: '#38bdf8', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Gravity Maze", diff: "Master",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 820, y: 220, lit: false },
+        portal: { x: 1740, y: 100 },
+        platforms: [
+          { x: 40, y: 500, w: 200, h: 160, style: 'stone' },
+          { x: 320, y: 310, w: 160, h: 28, style: 'wood' },
+          { x: 560, y: 150, w: 150, h: 28, style: 'grass' },
+          { x: 760, y: 260, w: 190, h: 28, style: 'stone' },
+          { x: 1020, y: 40, w: 180, h: 28, style: 'wood' },
+          { x: 1260, y: 230, w: 180, h: 28, style: 'stone' },
+          { x: 1640, y: 160, w: 220, h: 160, style: 'grass' }
+        ],
+        bounces: [{ x: 155, y: 486, w: 54, h: 14 }, { x: 1365, y: 216, w: 54, h: 14 }],
+        runes: [
+          { x: 855, y: 210, r: 17 },
+          { x: 1110, y: 95, r: 17 },
+          { x: 1320, y: 175, r: 17 }
+        ],
+        plates: [{ id: 'g1', x: 605, y: 140, w: 54, h: 10, color: '#c084fc', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1595, y: -260, w: 22, h: 640, color: '#c084fc', open: false }],
+        crates: [], moving: []
+      },
+      {
+        name: "Clockwork Bridge", diff: "Master",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 980, y: 210, lit: false },
+        portal: { x: 1860, y: 90 },
+        platforms: [
+          { x: 40, y: 500, w: 180, h: 160, style: 'wood' },
+          { x: 920, y: 250, w: 180, h: 28, style: 'grass' },
+          { x: 1760, y: 150, w: 220, h: 160, style: 'grass' }
+        ],
+        moving: [
+          { x: 250, y: 470, w: 90, h: 24, startX: 250, startY: 470, dx: 140, dy: -60, speed: 0.045, t: 0, vx: 0, vy: 0 },
+          { x: 480, y: 380, w: 90, h: 24, startX: 480, startY: 380, dx: 150, dy: -90, speed: 0.048, t: 1.5, vx: 0, vy: 0 },
+          { x: 720, y: 290, w: 90, h: 24, startX: 720, startY: 290, dx: 120, dy: -50, speed: 0.045, t: 2.8, vx: 0, vy: 0 },
+          { x: 1160, y: 260, w: 90, h: 24, startX: 1160, startY: 260, dx: 160, dy: -85, speed: 0.05, t: 0.4, vx: 0, vy: 0 },
+          { x: 1440, y: 210, w: 90, h: 24, startX: 1440, startY: 210, dx: 180, dy: -60, speed: 0.052, t: 1.9, vx: 0, vy: 0 }
+        ],
+        plates: [{ id: 'g1', x: 965, y: 240, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1715, y: -260, w: 22, h: 640, color: '#38bdf8', open: false }],
+        bounces: [], crates: [], runes: []
+      },
+      {
+        name: "Bouncer's Trial", diff: "Master",
+        spawn: { x: 90, y: 520 },
+        checkpoint: { x: 710, y: -40, lit: false },
+        portal: { x: 1420, y: -450 },
+        platforms: [
+          { x: 40, y: 560, w: 220, h: 140, style: 'stone' },
+          { x: 290, y: 345, w: 120, h: 28, style: 'wood' },
+          { x: 480, y: 130, w: 120, h: 28, style: 'stone' },
+          { x: 660, y: 0, w: 170, h: 28, style: 'grass' },
+          { x: 910, y: -205, w: 130, h: 28, style: 'wood' },
+          { x: 1300, y: -390, w: 240, h: 140, style: 'grass' }
+        ],
+        bounces: [
+          { x: 175, y: 546, w: 56, h: 14 },
+          { x: 325, y: 331, w: 56, h: 14 },
+          { x: 515, y: 116, w: 56, h: 14 },
+          { x: 755, y: -14, w: 56, h: 14 },
+          { x: 950, y: -219, w: 56, h: 14 }
+        ],
+        plates: [{ id: 'g1', x: 700, y: -10, w: 50, h: 10, color: '#fb7185', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1260, y: -800, w: 22, h: 640, color: '#fb7185', open: false }],
+        crates: [], moving: [], runes: []
+      },
+      {
+        name: "Tether Citadel", diff: "Master+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 920, y: 200, lit: false },
+        portal: { x: 1860, y: 80 },
+        platforms: [
+          { x: 40, y: 500, w: 250, h: 160, style: 'stone' },
+          { x: 340, y: 420, w: 150, h: 28, style: 'wood' },
+          { x: 560, y: 210, w: 220, h: 28, style: 'grass' },
+          { x: 860, y: 240, w: 190, h: 28, style: 'stone' },
+          { x: 1320, y: 140, w: 230, h: 28, style: 'wood' },
+          { x: 1750, y: 140, w: 220, h: 160, style: 'grass' }
+        ],
+        crates: [
+          { x: 150, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 1380, y: 100, w: 40, h: 40, vx: 0, vy: 0, onGround: false }
+        ],
+        bounces: [{ x: 410, y: 406, w: 54, h: 14 }],
+        moving: [{ x: 1100, y: 250, w: 100, h: 24, startX: 1100, startY: 250, dx: 110, dy: -110, speed: 0.048, t: 0, vx: 0, vy: 0 }],
+        plates: [
+          { id: 'g1', x: 215, y: 490, w: 52, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 645, y: 200, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1465, y: 130, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 305, y: -120, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 820, y: -180, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1710, y: -260, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        runes: []
+      },
+      {
+        name: "Eclipse Canyon", diff: "Master+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 960, y: 110, lit: false },
+        portal: { x: 1860, y: -80 },
+        platforms: [
+          { x: 40, y: 500, w: 180, h: 160, style: 'grass' },
+          { x: 320, y: 290, w: 120, h: 28, style: 'stone' },
+          { x: 880, y: 150, w: 180, h: 28, style: 'wood' },
+          { x: 1740, y: -20, w: 220, h: 160, style: 'grass' }
+        ],
+        bounces: [{ x: 145, y: 486, w: 54, h: 14 }, { x: 985, y: 136, w: 54, h: 14 }],
+        moving: [
+          { x: 490, y: 280, w: 90, h: 24, startX: 490, startY: 280, dx: 140, dy: -110, speed: 0.05, t: 0, vx: 0, vy: 0 },
+          { x: 1120, y: 120, w: 90, h: 24, startX: 1120, startY: 120, dx: 150, dy: -120, speed: 0.052, t: 1.2, vx: 0, vy: 0 },
+          { x: 1420, y: 40, w: 90, h: 24, startX: 1420, startY: 40, dx: 160, dy: -60, speed: 0.054, t: 2.3, vx: 0, vy: 0 }
+        ],
+        plates: [{ id: 'g1', x: 355, y: 280, w: 50, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1695, y: -400, w: 22, h: 640, color: '#38bdf8', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Inverted Spire", diff: "Legend",
+        spawn: { x: 90, y: 500 },
+        checkpoint: { x: 760, y: 140, lit: false },
+        portal: { x: 1680, y: -110 },
+        platforms: [
+          { x: 40, y: 540, w: 220, h: 140, style: 'stone' },
+          { x: 320, y: 330, w: 150, h: 28, style: 'wood' },
+          { x: 540, y: 120, w: 140, h: 28, style: 'grass' },
+          { x: 710, y: 180, w: 190, h: 28, style: 'stone' },
+          { x: 970, y: -30, w: 180, h: 28, style: 'wood' },
+          { x: 1220, y: 140, w: 160, h: 28, style: 'stone' },
+          { x: 1570, y: -50, w: 220, h: 150, style: 'grass' }
+        ],
+        bounces: [{ x: 180, y: 526, w: 54, h: 14 }, { x: 390, y: 316, w: 54, h: 14 }, { x: 1300, y: 126, w: 54, h: 14 }],
+        runes: [{ x: 805, y: 130, r: 17 }, { x: 1060, y: 25, r: 17 }],
+        plates: [{ id: 'g1', x: 585, y: 110, w: 52, h: 10, color: '#c084fc', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1525, y: -440, w: 22, h: 640, color: '#c084fc', open: false }],
+        crates: [], moving: []
+      },
+      {
+        name: "Crate Factory", diff: "Legend",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 960, y: 220, lit: false },
+        portal: { x: 1900, y: 120 },
+        platforms: [
+          { x: 40, y: 500, w: 280, h: 160, style: 'wood' },
+          { x: 390, y: 440, w: 260, h: 28, style: 'stone' },
+          { x: 740, y: 350, w: 140, h: 28, style: 'wood' },
+          { x: 900, y: 260, w: 240, h: 28, style: 'grass' },
+          { x: 1240, y: 180, w: 260, h: 28, style: 'stone' },
+          { x: 1780, y: 180, w: 230, h: 160, style: 'grass' }
+        ],
+        crates: [
+          { x: 150, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 450, y: 400, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 1300, y: 140, w: 40, h: 40, vx: 0, vy: 0, onGround: false }
+        ],
+        bounces: [{ x: 800, y: 336, w: 54, h: 14 }],
+        moving: [{ x: 1560, y: 240, w: 95, h: 24, startX: 1560, startY: 240, dx: 110, dy: -80, speed: 0.05, t: 0, vx: 0, vy: 0 }],
+        plates: [
+          { id: 'g1', x: 240, y: 490, w: 54, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 560, y: 430, w: 54, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1405, y: 170, w: 54, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 350, y: -120, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 695, y: -160, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1740, y: -240, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        runes: []
+      },
+      {
+        name: "Windrunner", diff: "Legend",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 1050, y: 140, lit: false },
+        portal: { x: 1960, y: -10 },
+        platforms: [
+          { x: 40, y: 500, w: 170, h: 160, style: 'grass' },
+          { x: 990, y: 180, w: 160, h: 28, style: 'wood' },
+          { x: 1850, y: 50, w: 210, h: 160, style: 'grass' }
+        ],
+        moving: [
+          { x: 250, y: 470, w: 85, h: 24, startX: 250, startY: 470, dx: 130, dy: -80, speed: 0.055, t: 0, vx: 0, vy: 0 },
+          { x: 470, y: 370, w: 85, h: 24, startX: 470, startY: 370, dx: 150, dy: -90, speed: 0.056, t: 1.2, vx: 0, vy: 0 },
+          { x: 720, y: 270, w: 85, h: 24, startX: 720, startY: 270, dx: 140, dy: -90, speed: 0.058, t: 2.5, vx: 0, vy: 0 },
+          { x: 1210, y: 190, w: 85, h: 24, startX: 1210, startY: 190, dx: 160, dy: -80, speed: 0.058, t: 0.7, vx: 0, vy: 0 },
+          { x: 1500, y: 130, w: 85, h: 24, startX: 1500, startY: 130, dx: 180, dy: -80, speed: 0.06, t: 2.1, vx: 0, vy: 0 }
+        ],
+        bounces: [{ x: 1080, y: 166, w: 50, h: 14 }],
+        plates: [{ id: 'g1', x: 1020, y: 170, w: 50, h: 10, color: '#38bdf8', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1810, y: -360, w: 22, h: 640, color: '#38bdf8', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Skyline Ascent", diff: "Legend+",
+        spawn: { x: 90, y: 520 },
+        checkpoint: { x: 820, y: -120, lit: false },
+        portal: { x: 1680, y: -520 },
+        platforms: [
+          { x: 40, y: 560, w: 200, h: 140, style: 'stone' },
+          { x: 280, y: 345, w: 120, h: 28, style: 'wood' },
+          { x: 480, y: 130, w: 120, h: 28, style: 'stone' },
+          { x: 750, y: -80, w: 170, h: 28, style: 'grass' },
+          { x: 1010, y: -290, w: 130, h: 28, style: 'wood' },
+          { x: 1560, y: -460, w: 230, h: 140, style: 'grass' }
+        ],
+        bounces: [
+          { x: 165, y: 546, w: 54, h: 14 },
+          { x: 315, y: 331, w: 54, h: 14 },
+          { x: 515, y: 116, w: 54, h: 14 },
+          { x: 845, y: -94, w: 54, h: 14 },
+          { x: 1050, y: -304, w: 54, h: 14 }
+        ],
+        moving: [{ x: 1230, y: -370, w: 90, h: 24, startX: 1230, startY: -370, dx: 180, dy: -90, speed: 0.055, t: 0.4, vx: 0, vy: 0 }],
+        plates: [{ id: 'g1', x: 785, y: -90, w: 50, h: 10, color: '#fb7185', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1520, y: -880, w: 22, h: 640, color: '#fb7185', open: false }],
+        crates: [], runes: []
+      },
+      {
+        name: "Void Relay", diff: "Legend+",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 920, y: 150, lit: false },
+        portal: { x: 1880, y: -20 },
+        platforms: [
+          { x: 40, y: 500, w: 200, h: 160, style: 'stone' },
+          { x: 340, y: 290, w: 140, h: 28, style: 'wood' },
+          { x: 580, y: 330, w: 140, h: 28, style: 'stone' },
+          { x: 850, y: 190, w: 180, h: 28, style: 'grass' },
+          { x: 1160, y: -20, w: 150, h: 28, style: 'wood' },
+          { x: 1420, y: 140, w: 150, h: 28, style: 'stone' },
+          { x: 1780, y: 40, w: 210, h: 160, style: 'grass' }
+        ],
+        bounces: [{ x: 160, y: 486, w: 54, h: 14 }, { x: 630, y: 316, w: 54, h: 14 }],
+        runes: [{ x: 940, y: 140, r: 17 }, { x: 1235, y: 35, r: 17 }],
+        moving: [{ x: 1600, y: 120, w: 85, h: 24, startX: 1600, startY: 120, dx: 95, dy: -80, speed: 0.056, t: 0, vx: 0, vy: 0 }],
+        plates: [
+          { id: 'g1', x: 385, y: 280, w: 52, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g2', x: 1465, y: 130, w: 52, h: 10, color: '#c084fc', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 810, y: -220, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g2', x: 1740, y: -380, w: 22, h: 640, color: '#c084fc', open: false }
+        ],
+        crates: []
+      },
+      {
+        name: "Grandmaster Gate", diff: "Mythic",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 1020, y: 160, lit: false },
+        portal: { x: 2040, y: -60 },
+        platforms: [
+          { x: 40, y: 500, w: 250, h: 160, style: 'wood' },
+          { x: 350, y: 430, w: 180, h: 28, style: 'stone' },
+          { x: 640, y: 220, w: 180, h: 28, style: 'grass' },
+          { x: 940, y: 200, w: 190, h: 28, style: 'stone' },
+          { x: 1360, y: 40, w: 180, h: 28, style: 'wood' },
+          { x: 1920, y: 0, w: 230, h: 160, style: 'grass' }
+        ],
+        crates: [
+          { x: 140, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false },
+          { x: 1420, y: 0, w: 40, h: 40, vx: 0, vy: 0, onGround: false }
+        ],
+        bounces: [{ x: 455, y: 416, w: 54, h: 14 }, { x: 1050, y: 186, w: 54, h: 14 }],
+        moving: [
+          { x: 1170, y: 180, w: 90, h: 24, startX: 1170, startY: 180, dx: 100, dy: -115, speed: 0.056, t: 0, vx: 0, vy: 0 },
+          { x: 1600, y: 60, w: 90, h: 24, startX: 1600, startY: 60, dx: 180, dy: -65, speed: 0.058, t: 1.5, vx: 0, vy: 0 }
+        ],
+        plates: [
+          { id: 'g1', x: 215, y: 490, w: 52, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 705, y: 210, w: 52, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1480, y: 30, w: 52, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 315, y: -120, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 900, y: -220, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1880, y: -400, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        runes: []
+      },
+      {
+        name: "Infinity Runes", diff: "Mythic",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 1040, y: 90, lit: false },
+        portal: { x: 2040, y: -140 },
+        platforms: [
+          { x: 40, y: 500, w: 190, h: 160, style: 'stone' },
+          { x: 300, y: 300, w: 150, h: 28, style: 'wood' },
+          { x: 520, y: 120, w: 150, h: 28, style: 'grass' },
+          { x: 740, y: 200, w: 160, h: 28, style: 'stone' },
+          { x: 960, y: 130, w: 190, h: 28, style: 'wood' },
+          { x: 1240, y: -90, w: 170, h: 28, style: 'stone' },
+          { x: 1500, y: 60, w: 160, h: 28, style: 'wood' },
+          { x: 1920, y: -80, w: 230, h: 160, style: 'grass' }
+        ],
+        bounces: [{ x: 150, y: 486, w: 54, h: 14 }, { x: 375, y: 286, w: 54, h: 14 }, { x: 1585, y: 46, w: 54, h: 14 }],
+        runes: [
+          { x: 820, y: 150, r: 17 },
+          { x: 1055, y: 75, r: 17 },
+          { x: 1325, y: -35, r: 17 }
+        ],
+        moving: [{ x: 1720, y: 0, w: 85, h: 24, startX: 1720, startY: 0, dx: 95, dy: -80, speed: 0.06, t: 0, vx: 0, vy: 0 }],
+        plates: [{ id: 'g1', x: 565, y: 110, w: 52, h: 10, color: '#c084fc', latch: true, pressed: false }],
+        gates: [{ id: 'g1', x: 1875, y: -460, w: 22, h: 640, color: '#c084fc', open: false }],
+        crates: []
+      },
+      {
+        name: "DuoSync Finale", diff: "Final",
+        spawn: { x: 90, y: 460 },
+        checkpoint: { x: 1080, y: -60, lit: false },
+        portal: { x: 2140, y: -290 },
+        platforms: [
+          { x: 40, y: 500, w: 240, h: 160, style: 'wood' },
+          { x: 340, y: 285, w: 140, h: 28, style: 'stone' },
+          { x: 560, y: 90, w: 140, h: 28, style: 'grass' },
+          { x: 1000, y: -20, w: 200, h: 28, style: 'stone' },
+          { x: 1290, y: -230, w: 160, h: 28, style: 'wood' },
+          { x: 1550, y: -120, w: 180, h: 28, style: 'stone' },
+          { x: 2010, y: -230, w: 240, h: 160, style: 'grass' }
+        ],
+        crates: [{ x: 140, y: 460, w: 40, h: 40, vx: 0, vy: 0, onGround: false }],
+        bounces: [
+          { x: 205, y: 486, w: 54, h: 14 },
+          { x: 405, y: 271, w: 54, h: 14 },
+          { x: 1125, y: -34, w: 54, h: 14 },
+          { x: 1650, y: -134, w: 54, h: 14 }
+        ],
+        moving: [
+          { x: 760, y: 80, w: 90, h: 24, startX: 760, startY: 80, dx: 130, dy: -90, speed: 0.06, t: 0, vx: 0, vy: 0 },
+          { x: 1790, y: -140, w: 90, h: 24, startX: 1790, startY: -140, dx: 110, dy: -95, speed: 0.062, t: 1.4, vx: 0, vy: 0 }
+        ],
+        plates: [
+          { id: 'g1', x: 185, y: 490, w: 50, h: 10, color: '#f59e0b', latch: true, pressed: false },
+          { id: 'g2', x: 605, y: 80, w: 50, h: 10, color: '#38bdf8', latch: true, pressed: false },
+          { id: 'g3', x: 1595, y: -130, w: 52, h: 10, color: '#fb7185', latch: true, pressed: false }
+        ],
+        gates: [
+          { id: 'g1', x: 300, y: -140, w: 22, h: 640, color: '#f59e0b', open: false },
+          { id: 'g2', x: 960, y: -420, w: 22, h: 640, color: '#38bdf8', open: false },
+          { id: 'g3', x: 1965, y: -640, w: 22, h: 640, color: '#fb7185', open: false }
+        ],
+        runes: [{ x: 1370, y: -175, r: 17 }]
       }
     ];
   }
@@ -803,8 +1328,8 @@
   function sendSnapshot() {
     if (!peerReady || gameMode !== 'host' || !roomRef) return;
     const now = performance.now();
-    // Send live state ~25 times/sec over WebSocket (much smoother than 11/sec REST)
-    if (now - lastSnapshotTime < 40) return;
+    // Send live state ~30 times/sec over WebSocket (33ms interval)
+    if (now - lastSnapshotTime < 33) return;
     lastSnapshotTime = now;
     roomRef.child('state').set({
       b: [Math.round(boy.x), Math.round(boy.y), boy.facing, boy.grav, Math.round(boy.vx)],
@@ -972,7 +1497,7 @@
     if (gameMode === 'join') {
       sendGuestInput();
       if (guestInterp) {
-        const lerp = 0.35;
+        const lerp = 0.42;
         const bx = guestInterp.b[0], by = guestInterp.b[1];
         const gx = guestInterp.g[0], gy = guestInterp.g[1];
         // Snap if respawned far away, otherwise glide smoothly
@@ -1144,7 +1669,7 @@
       sfxWin();
       spawnConfetti(pt.x, pt.y, 50);
       const isLast = currentLevelIdx === levels.length - 1;
-      document.getElementById('winTitle').textContent = isLast ? '🏆 You Beat All 10 Levels!' : `Level ${currentLevelIdx + 1} Cleared!`;
+      document.getElementById('winTitle').textContent = isLast ? '🏆 You Beat All 30 Levels!' : `Level ${currentLevelIdx + 1} Cleared!`;
       document.getElementById('winSub').textContent = isLast ? 'Amazing teamwork, DuoSync Champions!' : 'Both reached the Heart Portal together!';
       document.getElementById('btnNextLevel').style.display = isLast ? 'none' : 'block';
       document.getElementById('winScreen').classList.remove('hidden');
